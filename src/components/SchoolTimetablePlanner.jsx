@@ -137,6 +137,7 @@ export default function SchoolTimetablePlanner({ onPublished, initialKind = 'wee
     catch (e) { setError(e.message) } finally { setBusy(false) }
   }
   async function restoreVersion(version) {
+    if (!await discard()) return
     if (!await confirmPopup({ title: `Restore ${version.name}?`, message: 'This creates a new draft against the current timetable. Review its changes and publish it to apply.', confirmLabel: 'Create restore preview' })) return
     setBusy(true); setError(''); setComparison(null)
     try {
