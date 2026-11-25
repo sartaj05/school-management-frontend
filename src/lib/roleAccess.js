@@ -11,9 +11,10 @@ export const ROLE_PAGE_ACCESS = {
   Driver: ['overview', 'transport', 'settings'],
 }
 
-ROLE_PAGE_ACCESS['School Admin'].push('onlineExams')
+ROLE_PAGE_ACCESS['School Admin'].push('onlineExams', 'pickup')
 ROLE_PAGE_ACCESS['Teacher'].push('onlineExams')
 ROLE_PAGE_ACCESS['Student'].push('onlineExams')
+ROLE_PAGE_ACCESS['Parent'].push('pickup')
 
 // The six roles below are the cross-platform release contract. Operational
 // roles such as Hostel Staff and Driver remain supported separately.
