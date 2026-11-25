@@ -27,17 +27,19 @@ export default function SchoolTimetablePlanner({ onPublished, initialKind = 'wee
   const [baseDate, setBaseDate] = useState(localDate)
   const [preview, setPreview] = useState(null), [edited, setEdited] = useState(false)
   const [schedule, setSchedule] = useState([])
+  const [versions, setVersions] = useState([]), [comparison, setComparison] = useState(null)
   const [busy, setBusy] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState('')
   const [dirty, setDirty] = useState(false)
 
   useEffect(() => {
     let live = true
-    Promise.all([api('/timetable-builder/options'), api(`/school-timetables/suggestion?kind=${kind}`), api('/school-timetables/exam-schedule')])
-      .then(([o, suggestion, published]) => {
+    Promise.all([api('/timetable-builder/options'), api(`/school-timetables/suggestion?kind=${kind}`), api('/school-timetables/exam-schedule'), api(`/school-timetables/versions?kind=${kind}`)])
+      .then(([o, suggestion, published, history]) => {
         if (!live) return
         setOptions(o); setTemplates(suggestion.templates); setSource(suggestion.source)
         setName(suggestion.name); setConfig(suggestion.configuration || emptyConfig())
         setSchedule(published.periods); setError(''); setBusy(false)
+        setVersions(history.data || [])
       }).catch(e => { if (live) { setError(e.message); setBusy(false) } })
     return () => { live = false }
   }, [kind])
@@ -61,12 +63,12 @@ export default function SchoolTimetablePlanner({ onPublished, initialKind = 'wee
   async function chooseTemplate(value) {
     if (!value || !await discard()) return
     const template = templates.find(t => t.id === Number(value))
-    setConfig(template.configuration); setName(template.name); setSource('saved_format')
+    setConfig(template.configuration); setName(template.name); setSource('saved_format'); setComparison(null)
     setPreview(null); setEdited(false); setDirty(false); setNotice(''); setError('')
   }
   async function newFormat() {
     if (!await discard()) return
-    setConfig(emptyConfig()); setName(''); setSource('first_setup'); setPreview(null)
+    setConfig(emptyConfig()); setName(''); setSource('first_setup'); setPreview(null); setComparison(null)
     setEdited(false); setDirty(false); setNotice(''); setError('')
   }
   function update(next) { setConfig(next); setPreview(null); setEdited(false); setDirty(true); setNotice('') }
@@ -94,6 +96,8 @@ export default function SchoolTimetablePlanner({ onPublished, initialKind = 'wee
     try {
       const result = await api('/school-timetables/preview', { method: 'POST', body: JSON.stringify(payload()) })
       setPreview(result); setEdited(false); setDirty(true); setNotice(result.message)
+      setComparison(null)
+      api(`/school-timetables/plans/${result.id}/comparison`).then(setComparison).catch(() => {})
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
   function editRow(index, fields) {
@@ -105,6 +109,7 @@ export default function SchoolTimetablePlanner({ onPublished, initialKind = 'wee
     try {
       const result = await api(`/school-timetables/plans/${preview.id}`, { method: 'PUT', body: JSON.stringify({ revision: preview.revision, periods: preview.periods }) })
       setPreview({ ...preview, ...result }); setEdited(false); setNotice(result.message)
+      api(`/school-timetables/plans/${preview.id}/comparison`).then(setComparison).catch(() => {})
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
   async function publish() {
@@ -113,8 +118,9 @@ export default function SchoolTimetablePlanner({ onPublished, initialKind = 'wee
     try {
       const result = await api(`/school-timetables/plans/${preview.id}/publish`, { method: 'POST', body: JSON.stringify({ revision: preview.revision }) })
       setNotice(result.message); setPreview(null); setDirty(false); setEdited(false)
-      const [suggestion, published] = await Promise.all([api(`/school-timetables/suggestion?kind=${kind}`), api('/school-timetables/exam-schedule')])
+      const [suggestion, published, history] = await Promise.all([api(`/school-timetables/suggestion?kind=${kind}`), api('/school-timetables/exam-schedule'), api(`/school-timetables/versions?kind=${kind}`)])
       setTemplates(suggestion.templates); setConfig(suggestion.configuration); setSource('saved_format'); setSchedule(published.periods)
+      setVersions(history.data || []); setComparison(null)
       await onPublished?.()
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
@@ -125,6 +131,20 @@ export default function SchoolTimetablePlanner({ onPublished, initialKind = 'wee
   const slotLabel = s => `${kind === 'weekly' ? days[s.weekday] : `Day ${Number(s.day_offset) + 1} (${dateAt(baseDate, s.day_offset)})`} ${s.start_time}–${s.end_time}`
   const slots = config.slots.map(s => ({ ...s, ...(kind === 'exam' ? { session_date: dateAt(baseDate, s.day_offset) } : {}) }))
   const previewSlot = p => slots.findIndex(s => s[kind === 'weekly' ? 'weekday' : 'session_date'] === p[kind === 'weekly' ? 'weekday' : 'session_date'] && s.start_time.slice(0, 5) === p.start_time.slice(0, 5) && s.end_time.slice(0, 5) === p.end_time.slice(0, 5))
+  async function compareVersion(id) {
+    setBusy(true); setError('')
+    try { setComparison(await api(`/school-timetables/plans/${id}/comparison`)) }
+    catch (e) { setError(e.message) } finally { setBusy(false) }
+  }
+  async function restoreVersion(version) {
+    if (!await confirmPopup({ title: `Restore ${version.name}?`, message: 'This creates a new draft against the current timetable. Review its changes and publish it to apply.', confirmLabel: 'Create restore preview' })) return
+    setBusy(true); setError(''); setComparison(null)
+    try {
+      const result = await api(`/school-timetables/versions/${version.id}/restore`, { method: 'POST', body: JSON.stringify({}) })
+      setKind(result.kind); setName(result.name); setPreview(result); setEdited(false); setDirty(true); setNotice(result.message)
+      setComparison(await api(`/school-timetables/plans/${result.id}/comparison`))
+    } catch (e) { setError(e.message) } finally { setBusy(false) }
+  }
 
   return <details className="data-panel school-timetable-planner" open>
     <summary>School timetable planner</summary>
@@ -173,6 +193,8 @@ export default function SchoolTimetablePlanner({ onPublished, initialKind = 'wee
     <div className="page-actions"><button disabled={busy || !config.slots.length}>Suggest timetable</button><button type="button" disabled={busy || !name.trim() || !config.slots.length || Boolean(preview)} onClick={saveFormat}>Save school format</button></div></form>
 
     {preview && <section><h3>Review suggested timetable</h3><p>{preview.periods.length} periods · {preview.replace_count} existing periods to replace. Adjust a slot or room below. Change teaching requirements above to change assignments.</p>
+      <button type="button" disabled={busy} onClick={() => compareVersion(preview.id)}>Compare with current published timetable</button>
+      {comparison && <div className="editor-card"><h4>Timetable comparison</h4>{!comparison.current_is_latest && <p className="form-error">The published timetable changed since this preview was generated. Refresh the preview before publishing.</p>}<p>{comparison.added.length} periods added · {comparison.removed.length} periods removed</p><p>Affected classes: {comparison.affected_classes.map(c=>`${c.class_name} ${c.section||''}`.trim()).join(', ')||'None'}</p><p>Affected teachers: {comparison.affected_teachers.map(t=>t.full_name).join(', ')||'None'}</p></div>}
       <div className="table-wrap"><table><thead><tr><th>Class</th><th>Subject</th><th>{kind === 'weekly' ? 'Teacher' : 'Invigilator'}</th><th>{kind === 'weekly' ? 'Day and time' : 'Exam date and time'}</th><th>Room</th></tr></thead><tbody>{preview.periods.map((p, i) => <tr key={i}>
         <td>{className(p.class_id)}</td><td>{subjectName(p.subject_id)}</td><td>{teacherName(p.teacher_id)}</td>
         <td><select aria-label={`Preview slot ${i + 1}`} disabled={busy} value={previewSlot(p)} onChange={e => { const s = slots[Number(e.target.value)]; editRow(i, { [kind === 'weekly' ? 'weekday' : 'session_date']: s[kind === 'weekly' ? 'weekday' : 'session_date'], start_time: s.start_time, end_time: s.end_time }) }}>{slots.map((s, j) => <option key={j} value={j}>{slotLabel(s)}</option>)}</select></td>
@@ -182,5 +204,6 @@ export default function SchoolTimetablePlanner({ onPublished, initialKind = 'wee
       <button disabled={busy || !edited} onClick={saveRows}>Validate preview changes</button> <button disabled={busy || edited} onClick={publish}>Publish reviewed timetable</button>
     </section>}
     {kind === 'exam' && <section><h3>Published exam timetable</h3>{schedule.length ? <div className="table-wrap"><table><thead><tr><th>Timetable</th><th>Date / time</th><th>Class</th><th>Subject</th><th>Invigilator</th><th>Room</th></tr></thead><tbody>{schedule.map(p => <tr key={p.id}><td>{p.timetable_name}</td><td>{p.session_date}<br />{p.start_time.slice(0, 5)}–{p.end_time.slice(0, 5)}</td><td>{p.class_name} {p.section}</td><td>{p.subject_name}</td><td>{p.teacher_name}</td><td>{p.room}</td></tr>)}</tbody></table></div> : <p>No exam timetable has been published for this school.</p>}</section>}
+    <section><h3>Published timetable versions</h3>{versions.length ? versions.map(version=><article className="editor-card" key={version.id}><b>{version.name}</b><p>{version.period_count} periods · Published {new Date(version.published_at).toLocaleString()}</p><button type="button" disabled={busy} onClick={()=>compareVersion(version.id)}>Compare with current</button> <button type="button" disabled={busy} onClick={()=>restoreVersion(version)}>Restore as preview</button></article>) : <p>No published versions are available yet.</p>}{comparison && !preview && <article className="editor-card"><h4>Version comparison</h4><p>{comparison.added.length} periods added · {comparison.removed.length} periods removed</p><p>Affected classes: {comparison.affected_classes.map(c=>`${c.class_name} ${c.section||''}`.trim()).join(', ')||'None'}</p><p>Affected teachers: {comparison.affected_teachers.map(t=>t.full_name).join(', ')||'None'}</p></article>}</section>
   </details>
 }
