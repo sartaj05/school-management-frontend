@@ -1,0 +1,12 @@
+import { useEffect, useState } from 'react'
+import { api } from '../lib/api'
+export default function StaffPermissions(){
+  const [catalog,setCatalog]=useState({actions:{},users:[]}),[user,setUser]=useState(''),[permissions,setPermissions]=useState({}),[history,setHistory]=useState([])
+  const [reason,setReason]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState('')
+  useEffect(()=>{let live=true;api('/staff-permissions').then(r=>{if(live)setCatalog(r)}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[])
+  useEffect(()=>{if(!user)return;let live=true;api(`/staff-permissions/${user}`).then(r=>{if(live){setPermissions(r.overrides);setHistory(r.history);setLoaded(user)}}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[user])
+  async function save(e){e.preventDefault();setBusy(true);setError('');setNotice('');try{const r=await api(`/staff-permissions/${user}`,{method:'PUT',body:JSON.stringify({permissions,reason})});setNotice(r.message);setReason('');const h=await api(`/staff-permissions/${user}`);setHistory(h.history)}catch(e){setError(e.message)}finally{setBusy(false)}}
+  return <section className="data-panel"><h2>Staff action permissions</h2><p>Restrict actions within a staff member’s existing role. Enabling an action restores the role default; it does not grant administrator access.</p>{error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}<label>Staff account<select disabled={busy} value={user} onChange={e=>{setUser(e.target.value);setLoaded('');setReason('');setNotice('')}}><option value="">Choose staff</option>{catalog.users.map(u=><option key={u.id} value={u.id}>{u.name} · {u.role}</option>)}</select></label>
+    {user&&loaded===user&&<><form onSubmit={save}><fieldset disabled={busy}><legend>Allowed actions</legend>{Object.entries(catalog.actions).map(([key,title])=><label key={key}><input type="checkbox" checked={permissions[key]!==false} onChange={e=>setPermissions({...permissions,[key]:e.target.checked})}/>{title}</label>)}<label>Reason for change<textarea required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label><button>Save permissions</button></fieldset></form><h3>Change history</h3>{history.map(h=><p key={h.id}>{new Date(h.created_at).toLocaleString()} · {h.reason} · Administrator #{h.changed_by}</p>)}</>}
+  </section>
+}
