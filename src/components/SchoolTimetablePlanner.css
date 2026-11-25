@@ -1,0 +1,20 @@
+.school-timetable-planner { padding: 20px; margin-bottom: 24px; }
+.school-timetable-planner > summary { font-size: 1.2rem; font-weight: 700; cursor: pointer; }
+.school-timetable-planner p { line-height: 1.55; }
+.school-timetable-planner fieldset { min-width: 0; margin: 16px 0; padding: 16px; border: 1px solid #cbd5e1; border-radius: 12px; }
+.school-timetable-planner legend { padding: 0 6px; font-weight: 650; }
+.school-timetable-planner fieldset > .field-grid + .field-grid { border-top: 1px solid #e2e8f0; padding-top: 16px; }
+.school-timetable-planner button { padding: 9px 13px; border: 1px solid #cbd5e1; border-radius: 8px; color: #18324f; background: #f1f5f9; cursor: pointer; }
+.school-timetable-planner button:hover:not(:disabled) { background: #e2e8f0; }
+.school-timetable-planner button:disabled { opacity: .55; cursor: not-allowed; }
+.school-timetable-planner .page-actions button:first-child { color: white; border-color: #1d4ed8; background: #1d4ed8; }
+.school-timetable-planner li { margin-bottom: 8px; }
+.school-timetable-planner li button { margin-left: 8px; }
+.school-timetable-planner td select { min-width: 220px; }
+.school-timetable-planner td input { min-width: 100px; }
+.school-timetable-planner :focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+@media (max-width: 600px) {
+  .school-timetable-planner { padding: 12px; }
+  .school-timetable-planner fieldset { padding: 10px; }
+  .school-timetable-planner .field-grid { grid-template-columns: minmax(0, 1fr); }
+}
