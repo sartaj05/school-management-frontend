@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from '../lib/api'
+import { api, downloadApi } from '../lib/api'
 import { confirmPopup } from '../lib/confirmPopup'
 import { registerUnsavedGuard } from '../lib/unsavedChanges'
 import './SchoolTimetablePlanner.css'
@@ -203,7 +203,7 @@ export default function SchoolTimetablePlanner({ onPublished, initialKind = 'wee
       {edited && <p>Validate your edited rows before publishing. Class, teacher and room conflicts are checked again.</p>}
       <button disabled={busy || !edited} onClick={saveRows}>Validate preview changes</button> <button disabled={busy || edited} onClick={publish}>Publish reviewed timetable</button>
     </section>}
-    {kind === 'exam' && <section><h3>Published exam timetable</h3>{schedule.length ? <div className="table-wrap"><table><thead><tr><th>Timetable</th><th>Date / time</th><th>Class</th><th>Subject</th><th>Invigilator</th><th>Room</th></tr></thead><tbody>{schedule.map(p => <tr key={p.id}><td>{p.timetable_name}</td><td>{p.session_date}<br />{p.start_time.slice(0, 5)}–{p.end_time.slice(0, 5)}</td><td>{p.class_name} {p.section}</td><td>{p.subject_name}</td><td>{p.teacher_name}</td><td>{p.room}</td></tr>)}</tbody></table></div> : <p>No exam timetable has been published for this school.</p>}</section>}
+    {kind === 'exam' && <section><h3>Published exam timetable</h3><button type="button" disabled={!schedule.length} onClick={()=>downloadApi('/timetable/pdf?kind=exam','exam-timetable.pdf').catch(e=>setError(e.message))}>Download exam timetable PDF</button>{schedule.length ? <div className="table-wrap"><table><thead><tr><th>Timetable</th><th>Date / time</th><th>Class</th><th>Subject</th><th>Invigilator</th><th>Room</th></tr></thead><tbody>{schedule.map(p => <tr key={p.id}><td>{p.timetable_name}</td><td>{p.session_date}<br />{p.start_time.slice(0, 5)}–{p.end_time.slice(0, 5)}</td><td>{p.class_name} {p.section}</td><td>{p.subject_name}</td><td>{p.teacher_name}</td><td>{p.room}</td></tr>)}</tbody></table></div> : <p>No exam timetable has been published for this school.</p>}</section>}
     <section><h3>Published timetable versions</h3>{versions.length ? versions.map(version=><article className="editor-card" key={version.id}><b>{version.name}</b><p>{version.period_count} periods · Published {new Date(version.published_at).toLocaleString()}</p><button type="button" disabled={busy} onClick={()=>compareVersion(version.id)}>Compare with current</button> <button type="button" disabled={busy} onClick={()=>restoreVersion(version)}>Restore as preview</button></article>) : <p>No published versions are available yet.</p>}{comparison && !preview && <article className="editor-card"><h4>Version comparison</h4><p>{comparison.added.length} periods added · {comparison.removed.length} periods removed</p><p>Affected classes: {comparison.affected_classes.map(c=>`${c.class_name} ${c.section||''}`.trim()).join(', ')||'None'}</p><p>Affected teachers: {comparison.affected_teachers.map(t=>t.full_name).join(', ')||'None'}</p></article>}</section>
   </details>
 }
