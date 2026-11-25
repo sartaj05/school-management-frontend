@@ -11,10 +11,11 @@ const CORE_ROLE_EXPECTATIONS = {
   Student: ['overview', 'portal', 'calendar', 'messages', 'documents', 'notifications', 'leave', 'settings'],
 }
 
-CORE_ROLE_EXPECTATIONS['School Admin'].push('onlineExams', 'pickup')
-CORE_ROLE_EXPECTATIONS['Teacher'].push('onlineExams')
-CORE_ROLE_EXPECTATIONS['Student'].push('onlineExams')
-CORE_ROLE_EXPECTATIONS['Parent'].push('pickup')
+CORE_ROLE_EXPECTATIONS['School Admin'].push('onlineExams', 'pickup', 'serviceRequests')
+CORE_ROLE_EXPECTATIONS.Teacher.push('onlineExams', 'serviceRequests')
+CORE_ROLE_EXPECTATIONS.Student.push('onlineExams')
+CORE_ROLE_EXPECTATIONS.Parent.push('pickup', 'serviceRequests')
+CORE_ROLE_EXPECTATIONS['Accounts Staff'].push('serviceRequests')
 
 test('core release matrix contains the complete six-role contract', () => {
   assert.deepEqual(new Set(CORE_RELEASE_ROLES), new Set(Object.keys(CORE_ROLE_EXPECTATIONS)))
