@@ -2,6 +2,7 @@ import ExamCorrections from './ExamCorrections'
 import StudentSupport from './StudentSupport'
 import AttendanceCorrections from './AttendanceCorrections'
 import NotificationRecord from './NotificationRecord'
+import NotificationPreferences from './NotificationPreferences'
 import MessagingCenter from './MessagingCenter'
 import HomeworkHistory from './HomeworkHistory'
 import OfflineAttachment from './OfflineAttachment'
@@ -97,7 +98,7 @@ function PortalData({ tab, data, unreadCount, studentId, user, onChanged, agenda
   if (tab === 'assignments') return <PortalAssignments key={studentId} studentId={studentId} rows={rows} onChanged={onChanged}/>
   if (tab === 'fees') return <PortalFees rows={rows} onChanged={onChanged}/>
   if (tab === 'documents') return <><IssuedDocuments key={studentId} studentId={studentId}/><PortalDocuments rows={rows} studentId={studentId}/></>
-  if (tab === 'notifications') return <PortalNotifications rows={rows} unreadCount={unreadCount} onChanged={onChanged}/>
+  if (tab === 'notifications') return <><NotificationPreferences/><PortalNotifications rows={rows} unreadCount={unreadCount} onChanged={onChanged}/></>
   if (tab === 'messages') return <PortalMessages rows={rows} studentId={studentId} user={user} onChanged={onChanged}/>
   if (!rows.length) return <section className="empty-state"><BookCheck/><h3>No records found</h3><p>There is no information to display for this student yet.</p></section>
   return <section className="data-panel"><div className="table-wrap"><table><thead><tr>{headers(tab).map(header => <th key={header}>{header}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row.id || `${row.exam_id}-${row.subject_code}`}><Cells tab={tab} row={row}/></tr>)}</tbody></table></div></section>
