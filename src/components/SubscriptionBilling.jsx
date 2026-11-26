@@ -16,6 +16,13 @@ function loadRazorpay() {
 
 const inr = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(value || 0))
 const date = value => value ? new Date(value).toLocaleDateString() : '—'
+const paymentStatus = item => {
+  if (item.status === 'created') return 'Pending confirmation'
+  if (item.status === 'failed') return 'Failed'
+  if (item.status === 'expired') return 'Expired'
+  if (item.status === 'paid') return item.last_reconciled_at ? 'Paid · reconciled' : 'Paid'
+  return item.status
+}
 
 export default function SubscriptionBilling() {
   const [billing, setBilling] = useState(null)
@@ -86,6 +93,7 @@ export default function SubscriptionBilling() {
     {!billing?.pricing_available && <div className="api-notice"><b>Online renewals are not configured yet.</b><span>The school can still review subscription dates and payment history. Ask the platform administrator to configure plan prices and Razorpay.</span></div>}
     <div className="subscription-renewal-form"><label>Plan<select value={plan} onChange={event => setPlan(event.target.value)}>{billing?.plans?.map(item => <option key={item.key} value={item.key}>{item.name}{item.price_per_month_inr ? ` · ${inr(item.price_per_month_inr)}/month` : ''}</option>)}</select></label><label>Period<select value={months} onChange={event => setMonths(Number(event.target.value))}><option value={1}>1 month</option><option value={3}>3 months</option><option value={6}>6 months</option><option value={12}>12 months</option></select></label><div className="subscription-renewal-total"><small>Estimated total</small><b>{selectedPlan?.price_per_month_inr ? inr(Number(selectedPlan.price_per_month_inr) * months) : 'Price unavailable'}</b></div><button className="button" disabled={busy || !billing?.pricing_available || !selectedPlan?.price_per_month_inr} onClick={renew}><CreditCard size={16}/>{busy ? 'Waiting for payment…' : 'Renew subscription'}</button><button className="button button-small button-ghost" disabled={busy} onClick={load}><RefreshCw size={15}/>Refresh</button></div>
     <div className="panel-title subscription-payment-heading"><div><span>Receipts and renewals</span><h3>Payment history</h3></div><b>{billing?.payments?.length || 0} records</b></div>
-    {!billing?.payments?.length ? <p>No subscription payments have been recorded.</p> : <div className="table-wrap"><table><thead><tr><th>Date</th><th>Plan</th><th>Period</th><th>Amount</th><th>Status</th><th>Access end</th><th>Receipt</th></tr></thead><tbody>{billing.payments.map(item => <tr key={item.id}><td>{date(item.created_at)}</td><td>{item.plan}</td><td>{item.period_months} month(s)</td><td>{inr(item.amount_inr)}</td><td>{item.status}</td><td>{date(item.access_ends_at)}</td><td>{item.status === 'paid' ? <button className="button button-small button-ghost" onClick={() => schoolApi.downloadSubscriptionReceipt(item.id)}><Download size={14}/>Download</button> : '—'}</td></tr>)}</tbody></table></div>}
+    {billing?.payments?.some(item => item.status === 'created') && <p className="api-notice">A payment is awaiting confirmation. Use Refresh to check its latest status; a successful provider payment will renew access automatically.</p>}
+    {!billing?.payments?.length ? <p>No subscription payments have been recorded.</p> : <div className="table-wrap"><table><thead><tr><th>Date</th><th>Plan</th><th>Period</th><th>Amount</th><th>Status</th><th>Access end</th><th>Receipt</th></tr></thead><tbody>{billing.payments.map(item => <tr key={item.id}><td>{date(item.created_at)}</td><td>{item.plan}</td><td>{item.period_months} month(s)</td><td>{inr(item.amount_inr)}</td><td><span className={`subscription-payment-status is-${item.status}`}>{paymentStatus(item)}</span>{item.status === 'failed' && item.failure_reason && <small className="subscription-payment-error">{item.failure_reason}</small>}</td><td>{date(item.access_ends_at)}</td><td>{item.status === 'paid' ? <button className="button button-small button-ghost" onClick={() => schoolApi.downloadSubscriptionReceipt(item.id)}><Download size={14}/>Download</button> : '—'}</td></tr>)}</tbody></table></div>}
   </section>
 }

@@ -6,6 +6,10 @@
 .subscription-renewal-form { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(140px, .7fr) minmax(150px, .8fr) auto auto; align-items: end; gap: 12px; margin: 18px 0 24px; }
 .subscription-renewal-form label { display: grid; gap: 6px; }
 .subscription-payment-heading { margin-top: 24px; }
+.subscription-payment-status { display: inline-flex; border-radius: 999px; padding: 4px 9px; font-size: .82rem; font-weight: 650; background: #eef2f7; color: #475467; }
+.subscription-payment-status.is-paid { background: #e8f7ee; color: #157347; }
+.subscription-payment-status.is-failed, .subscription-payment-status.is-expired { background: #fff0ef; color: #b42318; }
+.subscription-payment-error { display: block; max-width: 220px; margin-top: 5px; color: #b42318; }
 @media (max-width: 800px) {
   .subscription-renewal-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .subscription-billing-summary { grid-template-columns: 1fr; }
