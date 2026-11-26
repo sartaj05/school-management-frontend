@@ -270,6 +270,7 @@ export const schoolApi = {
   updateSubject: (subjectId, values) => api(`/subjects/${subjectId}`, { method: 'PUT', body: JSON.stringify(values) }),
   deleteSubject: (subjectId) => api(`/subjects/${subjectId}`, { method: 'DELETE' }),
   timetable: (filters = '') => api(`/timetable${filters ? `?${filters}` : ''}`),
+  teacherAgenda: (from, to) => api(`/timetable/my-agenda?${new URLSearchParams({ from, to })}`),
   timetablePeriod: (periodId) => api(`/timetable/${periodId}`),
   createTimetablePeriod: (values) => api('/timetable', { method: 'POST', body: JSON.stringify(values) }),
   updateTimetablePeriod: (periodId, values) => api(`/timetable/${periodId}`, { method: 'PUT', body: JSON.stringify(values) }),
