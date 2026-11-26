@@ -26,6 +26,8 @@ const date = value => value ? new Date(value).toLocaleDateString() : '—'
 
 export default function ParentStudentPortal({ user, initialTab = 'overview', initialStudentId = '', initialSchool = '' }) {
   const [me, setMe] = useState(null), [studentId, setStudentId] = useState(''), [tab, setTab] = useState(initialTab)
+  const [agendaFrom, setAgendaFrom] = useState(() => new Date().toISOString().slice(0, 10))
+  const [agendaTo, setAgendaTo] = useState(() => { const day = new Date(); day.setDate(day.getDate() + 30); return day.toISOString().slice(0, 10) })
   const [data, setData] = useState(null), [loading, setLoading] = useState(true), [error, setError] = useState(''), [revision, setRevision] = useState(0)
 
   useEffect(() => {
@@ -54,11 +56,13 @@ export default function ParentStudentPortal({ user, initialTab = 'overview', ini
     if (!studentId) return
     const methods = { overview: schoolApi.portalOverview, attendance: schoolApi.portalAttendance, timetable: schoolApi.portalTimetable, assignments: schoolApi.portalAssignments, results: schoolApi.portalResults, fees: schoolApi.portalFees, library: schoolApi.portalLibraryLoans, documents: schoolApi.portalDocuments, notifications: schoolApi.portalNotifications, messages: schoolApi.messageThreads, calendar: schoolApi.calendarEvents }
     setLoading(true); setError(''); setData(null)
-    const portalRequest = ['calendar', 'notifications', 'messages'].includes(tab) ? methods[tab]() : methods[tab](studentId)
+    const portalRequest = tab === 'timetable'
+      ? schoolApi.portalAgenda(studentId, agendaFrom, agendaTo)
+      : ['calendar', 'notifications', 'messages'].includes(tab) ? methods[tab]() : methods[tab](studentId)
     let active = true
     portalRequest.then(r => { if(active) setData(r) }).catch(e => { if(active) setError(e.message) }).finally(() => { if(active) setLoading(false) })
     return () => { active = false }
-  }, [tab, studentId, revision])
+  }, [tab, studentId, revision, agendaFrom, agendaTo])
 
   if (loading && !me) return <div className="loading-grid"><i/><i/><i/></div>
   if (error && !me) return <section className="empty-state"><UserRound/><h3>Portal access is not ready</h3><p>{error}</p></section>
@@ -76,11 +80,11 @@ export default function ParentStudentPortal({ user, initialTab = 'overview', ini
     {tab==='results'&&<ExamCorrections key={studentId} user={user} studentId={studentId}/>}
       {tab==='overview'&&<StudentSupport key={studentId} user={user} studentId={studentId}/>}
       {tab==='attendance'&&<AttendanceCorrections key={studentId} user={user} studentId={studentId}/>}
-    {loading ? <div className="loading-grid"><i/><i/><i/></div> : <PortalData tab={tab} data={data?.data} unreadCount={data?.unread_count} studentId={studentId} user={user} onChanged={() => setRevision(value => value + 1)} />}
+    {loading ? <div className="loading-grid"><i/><i/><i/></div> : <PortalData tab={tab} data={tab === 'timetable' ? data?.agenda : data?.data} unreadCount={data?.unread_count} studentId={studentId} user={user} onChanged={() => setRevision(value => value + 1)} agendaRange={{ from: agendaFrom, to: agendaTo }} onAgendaRangeChange={{ from: setAgendaFrom, to: setAgendaTo }} />}
   </>
 }
 
-function PortalData({ tab, data, unreadCount, studentId, user, onChanged }) {
+function PortalData({ tab, data, unreadCount, studentId, user, onChanged, agendaRange, onAgendaRangeChange }) {
   if (tab === 'overview') return <div className="stat-grid">
     <article><small>Attendance</small><b>{data?.attendance?.percentage ?? 0}%</b><span>{data?.attendance?.present || 0} present days</span></article>
     <article><small>Open assignments</small><b>{data?.assignments_open ?? 0}</b><span>Published and due</span></article>
@@ -89,6 +93,7 @@ function PortalData({ tab, data, unreadCount, studentId, user, onChanged }) {
   </div>
   if (tab === 'calendar') return <PortalCalendar rows={Array.isArray(data) ? data : []}/>
   const rows = Array.isArray(data) ? data : []
+  if (tab === 'timetable') return <PortalAgenda rows={rows} range={agendaRange} onRangeChange={onAgendaRangeChange}/>
   if (tab === 'assignments') return <PortalAssignments key={studentId} studentId={studentId} rows={rows} onChanged={onChanged}/>
   if (tab === 'fees') return <PortalFees rows={rows} onChanged={onChanged}/>
   if (tab === 'documents') return <><IssuedDocuments key={studentId} studentId={studentId}/><PortalDocuments rows={rows} studentId={studentId}/></>
@@ -96,6 +101,19 @@ function PortalData({ tab, data, unreadCount, studentId, user, onChanged }) {
   if (tab === 'messages') return <PortalMessages rows={rows} studentId={studentId} user={user} onChanged={onChanged}/>
   if (!rows.length) return <section className="empty-state"><BookCheck/><h3>No records found</h3><p>There is no information to display for this student yet.</p></section>
   return <section className="data-panel"><div className="table-wrap"><table><thead><tr>{headers(tab).map(header => <th key={header}>{header}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row.id || `${row.exam_id}-${row.subject_code}`}><Cells tab={tab} row={row}/></tr>)}</tbody></table></div></section>
+}
+
+function PortalAgenda({ rows, range, onRangeChange }) {
+  const [kind, setKind] = useState('all')
+  const visible = rows.filter(row => kind === 'all' || row.type === kind)
+  const dateOf = row => row.date || row.session_date || row.starts_at?.slice(0, 10)
+  const timeOf = row => row.start_time || (row.all_day ? 'All day' : row.starts_at?.slice(11, 16)) || '—'
+  const titleOf = row => row.type === 'lesson' || row.type === 'exam'
+    ? `${row.subject_name || (row.type === 'exam' ? 'Exam' : 'Lesson')}${row.type === 'exam' ? ' exam' : ''}`
+    : row.title || row.type
+  return <section className="data-panel portal-action-panel"><div className="panel-title"><div><span>Lessons, exams and school events</span><h2>Student agenda</h2></div><b>{visible.length} items</b></div>
+    <div className="portal-agenda-controls"><label>From<input type="date" value={range.from} max={range.to} onChange={event => onRangeChange.from(event.target.value)}/></label><label>To<input type="date" value={range.to} min={range.from} onChange={event => onRangeChange.to(event.target.value)}/></label><label>Show<select value={kind} onChange={event => setKind(event.target.value)}><option value="all">All items</option><option value="lesson">Lessons</option><option value="exam">Exams</option><option value="holiday">Holidays</option><option value="event">Events</option><option value="meeting">Meetings</option><option value="activity">Activities</option></select></label></div>
+    {!visible.length ? <div className="empty-state"><CalendarCheck/><h3>No agenda items</h3><p>There are no matching lessons, exams, or events in this date range.</p></div> : <div className="table-wrap"><table><thead><tr><th>Date</th><th>Time</th><th>Type</th><th>Schedule</th><th>Details</th></tr></thead><tbody>{visible.map((row,index)=><tr key={`${row.type}-${row.id || dateOf(row)}-${index}`}><td>{date(dateOf(row))}</td><td>{timeOf(row)}{row.end_time ? ` – ${row.end_time}` : ''}</td><td>{row.type}</td><td><b>{titleOf(row)}</b></td><td>{[row.teacher_name, row.location, row.room && `Room ${row.room}`, row.description].filter(Boolean).join(' · ') || '—'}</td></tr>)}</tbody></table></div>}</section>
 }
 
 function PortalCalendar({ rows }) {
