@@ -7,7 +7,20 @@ import { translateUi } from '../lib/i18n'
 export default function ContactPage({ language = 'en' }) {
   const [content, setContent] = useState(null)
   const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [form, setForm] = useState({ name: '', email: '', school_name: '', role: '', phone: '', message: '', website: '' })
   const t = value => translateUi(language, value)
+
+  async function submit(event) {
+    event.preventDefault()
+    setBusy(true); setError(''); setMessage('')
+    try {
+      const result = await api('/public/demo-requests', { method: 'POST', body: JSON.stringify(form) })
+      setMessage(result.message || t('Your demo request has been received.'))
+      setForm({ name: '', email: '', school_name: '', role: '', phone: '', message: '', website: '' })
+    } catch (requestError) { setError(requestError.message) } finally { setBusy(false) }
+  }
 
   useEffect(() => {
     const load = async () => {
@@ -48,12 +61,22 @@ export default function ContactPage({ language = 'en' }) {
             <div className="panel-title">
               <div><span>{t('Questions?')}</span><h2>{t('Send us a note')}</h2></div>
             </div>
-            <p>{t('Tell us about your school and the support you need. Our team will get back to you quickly.')}</p>
-            <a className="button" href={`mailto:${content?.contact_email || 'hello@eduflow.com'}`}>{t('Email now')}</a>
+            <p>{t('Request a guided demo. Share your school details and we will follow up to arrange a time.')}</p>
+            <form className="demo-request-form" onSubmit={submit}>
+              <label>{t('Your name')}<input required maxLength={120} value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} /></label>
+              <label>{t('Work email')}<input type="email" required maxLength={254} value={form.email} onChange={event => setForm({ ...form, email: event.target.value })} /></label>
+              <label>{t('School name')}<input required maxLength={180} value={form.school_name} onChange={event => setForm({ ...form, school_name: event.target.value })} /></label>
+              <label>{t('Your role')}<input required maxLength={100} placeholder={t('Principal, administrator, owner…')} value={form.role} onChange={event => setForm({ ...form, role: event.target.value })} /></label>
+              <label>{t('Phone (optional)')}<input type="tel" maxLength={40} value={form.phone} onChange={event => setForm({ ...form, phone: event.target.value })} /></label>
+              <label>{t('What would you like to see?')}<textarea maxLength={2000} rows={3} value={form.message} onChange={event => setForm({ ...form, message: event.target.value })} /></label>
+              <label className="demo-honeypot" aria-hidden="true">Website<input tabIndex={-1} autoComplete="off" value={form.website} onChange={event => setForm({ ...form, website: event.target.value })} /></label>
+              <button className="button" type="submit" disabled={busy}>{busy ? t('Sending…') : t('Request a demo')}</button>
+            </form>
+            {message && <div className="success-notice" role="status">{message}</div>}
           </article>
         </section>
 
-        {error && <div className="form-error">{error}</div>}
+        {error && <div className="form-error" role="alert">{error}</div>}
       </main>
     </PublicLayout>
   )
