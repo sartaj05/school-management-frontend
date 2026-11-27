@@ -502,9 +502,10 @@ function UserForm({ user, onDone }) {
 
 function SchoolForm({ onDone }) {
   const [schools, setSchools] = useState([])
-  const [values, setValues] = useState({ schoolName: '', domain: '', adminEmail: '', planSetup: '', logo: null })
+  const [values, setValues] = useState({ schoolName: '', domain: '', adminEmail: '', adminName: '', adminMobile: '', adminPassword: '', planSetup: '', logo: null })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [createdSchool, setCreatedSchool] = useState(null)
   useEffect(() => { schoolApi.schools().then(result => setSchools(result.schools || [])).catch(() => setSchools([])) }, [])
   const domains = new Set(schools.map(school => (school.domain || '').toLowerCase()))
   const suggested = values.domain && domains.has(values.domain) ? recommendedDomain(values.domain, domains) : ''
@@ -512,11 +513,29 @@ function SchoolForm({ onDone }) {
 
   async function submit(event) {
     event.preventDefault()
+    if (!phoneOk(values.adminMobile)) {
+      setError('Enter a valid Indian admin mobile number: 10 digits starting with 6, 7, 8, or 9.')
+      return
+    }
     setBusy(true)
     setError('')
     try {
-      const result = await schoolApi.createSchool({ ...values, ...enrollmentLimitPayload(values), classLimitRows: undefined })
-      onDone(`${result.message || 'School created successfully.'} Next, create its School Admin from User Management.`)
+      let school = createdSchool
+      if (!school) {
+        const result = await schoolApi.createSchool({ ...values, ...enrollmentLimitPayload(values), classLimitRows: undefined })
+        school = result.school
+        if (!school?.domain) throw new Error('School was created but its login setup details were not returned. Reopen the Schools list to continue admin setup.')
+        setCreatedSchool(school)
+      }
+      await schoolApi.createUser({
+        name: values.adminName,
+        email: values.adminEmail,
+        mobile: phoneValue(values.adminMobile),
+        password: values.adminPassword,
+        role: 'School Admin',
+        school_domain: school.domain,
+      })
+      onDone(`${school.schoolName || values.schoolName} and its School Admin account are ready. The admin must change the temporary password at first login.`)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -525,18 +544,21 @@ function SchoolForm({ onDone }) {
   }
 
   return <form className="editor-card" onSubmit={submit}>
-    <div className="editor-heading"><School /><div><h3>Add a school</h3><p>Save the school details and login email now. Create its Admin account separately afterward.</p></div></div>
+    <div className="editor-heading"><School /><div><h3>{createdSchool ? 'Finish School Admin setup' : 'Add a school and its admin'}</h3><p>{createdSchool ? `${createdSchool.schoolName} has been created. Complete or retry the admin account setup below.` : 'Create the school and its first School Admin account in one guided step.'}</p></div></div>
     <div className="field-grid">
-      <label>School name *<input required value={values.schoolName} onChange={event => field('schoolName', event.target.value)} placeholder="Green Valley School" /></label>
-      <label>Unique domain *<input required value={values.domain} onChange={event => field('domain', event.target.value.toLowerCase().replace(/\s+/g, '-'))} placeholder="green-valley" /><small className="field-help">{suggested ? `Domain already exists. Recommended: ${suggested}` : 'Used by staff when signing in.'}</small>{suggested && <button type="button" className="text-action" onClick={() => field('domain', suggested)}>Use recommended domain</button>}</label>
-      <label>School login email *<input required type="email" value={values.adminEmail} onChange={event => field('adminEmail', event.target.value)} placeholder="office@school.com" /><small className="field-help">This email becomes the School Admin login email.</small></label>
-      <label>Plan *<select required value={values.planSetup} onChange={event => field('planSetup', event.target.value)}><option value="">Select a plan</option><option>Trial</option><option>Standard</option><option>Premium</option><option>Enterprise</option></select></label>
-      <EnrollmentLimitFields values={values} onChange={setValues} />
-      <label className="wide">School logo *<input required type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" onChange={event => field('logo', event.target.files[0])} /><small className="field-help">PNG, JPG or JPEG.</small></label>
+      <label>School name *<input required disabled={Boolean(createdSchool)} value={values.schoolName} onChange={event => field('schoolName', event.target.value)} placeholder="Green Valley School" /></label>
+      <label>Unique domain *<input required disabled={Boolean(createdSchool)} value={values.domain} onChange={event => field('domain', event.target.value.toLowerCase().replace(/\s+/g, '-'))} placeholder="green-valley" /><small className="field-help">{suggested ? `Domain already exists. Recommended: ${suggested}` : 'Used by staff when signing in.'}</small>{suggested && !createdSchool && <button type="button" className="text-action" onClick={() => field('domain', suggested)}>Use recommended domain</button>}</label>
+      <label>School Admin email *<input required disabled={Boolean(createdSchool)} type="email" value={values.adminEmail} onChange={event => field('adminEmail', event.target.value)} placeholder="office@school.com" /></label>
+      <label>School Admin name *<input required maxLength={120} value={values.adminName} onChange={event => field('adminName', event.target.value)} placeholder="School administrator" /></label>
+      <label>Admin mobile *<input required type="tel" maxLength={16} value={values.adminMobile} onChange={event => field('adminMobile', event.target.value)} placeholder="9876543210" /><small className="field-help">Indian mobile number for the admin account.</small></label>
+      <label>Temporary password *<input required type="password" minLength={8} autoComplete="new-password" value={values.adminPassword} onChange={event => field('adminPassword', event.target.value)} /><small className="field-help">Share this securely with the admin. They must change it at first login.</small></label>
+      <label>Plan *<select required disabled={Boolean(createdSchool)} value={values.planSetup} onChange={event => field('planSetup', event.target.value)}><option value="">Select a plan</option><option>Trial</option><option>Standard</option><option>Premium</option><option>Enterprise</option></select></label>
+      {!createdSchool && <EnrollmentLimitFields values={values} onChange={setValues} />}
+      {!createdSchool && <label className="wide">School logo *<input required type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" onChange={event => field('logo', event.target.files[0])} /><small className="field-help">PNG, JPG or JPEG.</small></label>}
     </div>
     {values.adminEmail && !emailOk(values.adminEmail) && <div className="form-error">Enter a valid school login email.</div>}
     {error && <div className="form-error">{error}</div>}
-    <button className="button button-small" disabled={busy || !values.planSetup}><Save size={16} />{busy ? 'Creating school...' : 'Add school'}</button>
+    <button className="button button-small" disabled={busy || !values.planSetup || Boolean(createdSchool) && !values.adminPassword}><Save size={16} />{busy ? (createdSchool ? 'Creating admin...' : 'Creating school...') : createdSchool ? 'Create School Admin' : 'Create school and admin'}</button>
   </form>
 }
 
