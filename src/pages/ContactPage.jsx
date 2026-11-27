@@ -9,7 +9,7 @@ export default function ContactPage({ language = 'en' }) {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
-  const [form, setForm] = useState({ name: '', email: '', school_name: '', role: '', phone: '', message: '', website: '' })
+  const [form, setForm] = useState({ name: '', email: '', school_name: '', role: '', phone: '', message: '', website: '', contact_consent: false })
   const t = value => translateUi(language, value)
 
   async function submit(event) {
@@ -18,7 +18,7 @@ export default function ContactPage({ language = 'en' }) {
     try {
       const result = await api('/public/demo-requests', { method: 'POST', body: JSON.stringify(form) })
       setMessage(result.message || t('Your demo request has been received.'))
-      setForm({ name: '', email: '', school_name: '', role: '', phone: '', message: '', website: '' })
+      setForm({ name: '', email: '', school_name: '', role: '', phone: '', message: '', website: '', contact_consent: false })
     } catch (requestError) { setError(requestError.message) } finally { setBusy(false) }
   }
 
@@ -69,6 +69,7 @@ export default function ContactPage({ language = 'en' }) {
               <label>{t('Your role')}<input required maxLength={100} placeholder={t('Principal, administrator, owner…')} value={form.role} onChange={event => setForm({ ...form, role: event.target.value })} /></label>
               <label>{t('Phone (optional)')}<input type="tel" maxLength={40} value={form.phone} onChange={event => setForm({ ...form, phone: event.target.value })} /></label>
               <label>{t('What would you like to see?')}<textarea maxLength={2000} rows={3} value={form.message} onChange={event => setForm({ ...form, message: event.target.value })} /></label>
+              <label className="demo-consent"><input type="checkbox" required checked={form.contact_consent} onChange={event => setForm({ ...form, contact_consent: event.target.checked })} /><span>{t('You may contact me to arrange this demo. Please do not include student or sensitive personal information in this form.')}</span></label>
               <label className="demo-honeypot" aria-hidden="true">Website<input tabIndex={-1} autoComplete="off" value={form.website} onChange={event => setForm({ ...form, website: event.target.value })} /></label>
               <button className="button" type="submit" disabled={busy}>{busy ? t('Sending…') : t('Request a demo')}</button>
             </form>
