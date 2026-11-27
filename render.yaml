@@ -7,7 +7,10 @@ services:
     staticPublishPath: ./dist
     envVars:
       - key: VITE_API_BASE_URL
-        value: https://eduflow-api-20hb.onrender.com/api/v1
+        # Resolve the actual deployed Flask service URL when creating the
+        # Render service. The API hostname must not be guessed from a stale
+        # deployment name.
+        sync: false
     routes:
       - type: rewrite
         source: /*
