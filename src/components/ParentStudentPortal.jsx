@@ -94,7 +94,7 @@ function PortalData({ tab, data, unreadCount, studentId, user, onChanged, agenda
   </div>
   if (tab === 'calendar') return <PortalCalendar rows={Array.isArray(data) ? data : []}/>
   const rows = Array.isArray(data) ? data : []
-  if (tab === 'timetable') return <PortalAgenda rows={rows} range={agendaRange} onRangeChange={onAgendaRangeChange}/>
+  if (tab === 'timetable') return <PortalAgenda rows={rows} studentId={studentId} range={agendaRange} onRangeChange={onAgendaRangeChange}/>
   if (tab === 'assignments') return <PortalAssignments key={studentId} studentId={studentId} rows={rows} onChanged={onChanged}/>
   if (tab === 'fees') return <PortalFees rows={rows} onChanged={onChanged}/>
   if (tab === 'documents') return <><IssuedDocuments key={studentId} studentId={studentId}/><PortalDocuments rows={rows} studentId={studentId}/></>
@@ -104,16 +104,25 @@ function PortalData({ tab, data, unreadCount, studentId, user, onChanged, agenda
   return <section className="data-panel"><div className="table-wrap"><table><thead><tr>{headers(tab).map(header => <th key={header}>{header}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row.id || `${row.exam_id}-${row.subject_code}`}><Cells tab={tab} row={row}/></tr>)}</tbody></table></div></section>
 }
 
-function PortalAgenda({ rows, range, onRangeChange }) {
+function PortalAgenda({ rows, studentId, range, onRangeChange }) {
   const [kind, setKind] = useState('all')
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
   const visible = rows.filter(row => kind === 'all' || row.type === kind)
   const dateOf = row => row.date || row.session_date || row.starts_at?.slice(0, 10)
   const timeOf = row => row.start_time || (row.all_day ? 'All day' : row.starts_at?.slice(11, 16)) || '—'
   const titleOf = row => row.type === 'lesson' || row.type === 'exam'
     ? `${row.subject_name || (row.type === 'exam' ? 'Exam' : 'Lesson')}${row.type === 'exam' ? ' exam' : ''}`
     : row.title || row.type
+  async function downloadAgenda() {
+    setExporting(true); setExportError('')
+    try { await schoolApi.downloadPortalAgenda(studentId, range.from, range.to) }
+    catch (error) { setExportError(error.message || 'Could not download the agenda.') }
+    finally { setExporting(false) }
+  }
   return <section className="data-panel portal-action-panel"><div className="panel-title"><div><span>Lessons, exams and school events</span><h2>Student agenda</h2></div><b>{visible.length} items</b></div>
-    <div className="portal-agenda-controls"><label>From<input type="date" value={range.from} max={range.to} onChange={event => onRangeChange.from(event.target.value)}/></label><label>To<input type="date" value={range.to} min={range.from} onChange={event => onRangeChange.to(event.target.value)}/></label><label>Show<select value={kind} onChange={event => setKind(event.target.value)}><option value="all">All items</option><option value="lesson">Lessons</option><option value="exam">Exams</option><option value="holiday">Holidays</option><option value="event">Events</option><option value="meeting">Meetings</option><option value="activity">Activities</option></select></label></div>
+    <div className="portal-agenda-controls"><label>From<input type="date" value={range.from} max={range.to} onChange={event => onRangeChange.from(event.target.value)}/></label><label>To<input type="date" value={range.to} min={range.from} onChange={event => onRangeChange.to(event.target.value)}/></label><label>Show<select value={kind} onChange={event => setKind(event.target.value)}><option value="all">All items</option><option value="lesson">Lessons</option><option value="exam">Exams</option><option value="holiday">Holidays</option><option value="event">Events</option><option value="meeting">Meetings</option><option value="activity">Activities</option></select></label><button className="button button-small button-ghost" disabled={exporting} onClick={downloadAgenda}><Download size={15}/>{exporting ? 'Preparing…' : 'Download .ics'}</button></div>
+    {exportError && <div className="form-error" role="alert">{exportError}</div>}
     {!visible.length ? <div className="empty-state"><CalendarCheck/><h3>No agenda items</h3><p>There are no matching lessons, exams, or events in this date range.</p></div> : <div className="table-wrap"><table><thead><tr><th>Date</th><th>Time</th><th>Type</th><th>Schedule</th><th>Details</th></tr></thead><tbody>{visible.map((row,index)=><tr key={`${row.type}-${row.id || dateOf(row)}-${index}`}><td>{date(dateOf(row))}</td><td>{timeOf(row)}{row.end_time ? ` – ${row.end_time}` : ''}</td><td>{row.type}</td><td><b>{titleOf(row)}</b></td><td>{[row.teacher_name, row.location, row.room && `Room ${row.room}`, row.description].filter(Boolean).join(' · ') || '—'}</td></tr>)}</tbody></table></div>}</section>
 }
 

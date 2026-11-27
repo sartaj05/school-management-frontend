@@ -364,6 +364,7 @@ export const schoolApi = {
   portalAttendance: (studentId) => api(`/portal/attendance${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
   portalTimetable: (studentId) => api(`/portal/timetable${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
   portalAgenda: (studentId, from, to) => api(`/portal/agenda?${new URLSearchParams({ ...(studentId ? { student_id: studentId } : {}), from, to })}`),
+  downloadPortalAgenda: (studentId, from, to) => downloadApi(`/portal/agenda.ics?${new URLSearchParams({ ...(studentId ? { student_id: studentId } : {}), from, to })}`, `student-agenda-${studentId || 'linked'}.ics`),
   portalAssignments: (studentId) => api(`/portal/assignments${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
   portalSubmitAssignment: (assignmentId, values) => api(`/portal/assignments/${assignmentId}/submission`, { method: 'POST', body: JSON.stringify(values) }),
   portalResults: (studentId) => api(`/portal/results${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
