@@ -224,6 +224,8 @@ export const schoolApi = {
   schools: () => api('/school/list'),
   superAdminSchools: (filters = {}) => api(`/super-admin/schools?${new URLSearchParams(filters)}`),
   schoolAdminOptions: () => api('/super-admin/schools/admin-options'),
+  superAdminSubscriptionPayments: (filters = {}) => api(`/super-admin/subscription-payments?${new URLSearchParams(filters)}`),
+  refundSubscriptionPayment: (paymentId, values) => api(`/super-admin/subscription-payments/${paymentId}/refund`, { method: 'POST', body: JSON.stringify(values) }),
   school: (schoolId) => api(`/school/${schoolId}`),
   subscriptionHistory: (schoolId, page = 1) => api(`/super-admin/schools/${schoolId}/subscription/history?page=${page}`),
   schoolSubscription: (schoolId) => api(`/super-admin/schools/${schoolId}/subscription`),

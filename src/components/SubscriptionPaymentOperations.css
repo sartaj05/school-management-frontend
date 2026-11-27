@@ -1,0 +1,21 @@
+.subscription-operations { display: grid; gap: 18px; }
+.subscription-ops-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.subscription-ops-summary article { display: grid; gap: 7px; padding: 14px; border: 1px solid var(--border, #e5e7eb); border-radius: 12px; background: var(--surface-muted, #f8f8fb); }
+.subscription-ops-summary small, .subscription-operations td small { display: block; margin-top: 4px; color: var(--muted, #667085); }
+.subscription-ops-summary b { font-size: 1.15rem; }
+.subscription-ops-breakdowns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.subscription-ops-breakdowns h3 { margin: 0 0 10px; }
+.subscription-ops-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.subscription-ops-filters label { display: grid; gap: 6px; min-width: 160px; }
+.subscription-ops-filters label:first-child { flex: 1; grid-template-columns: auto 1fr; align-items: center; }
+.subscription-ops-status { display: inline-flex; border-radius: 999px; padding: 4px 9px; background: #eef2f7; color: #475467; font-size: .82rem; font-weight: 650; }
+.subscription-ops-status.is-paid { background: #e8f7ee; color: #157347; }
+.subscription-ops-status.is-failed, .subscription-ops-status.is-expired { background: #fff0ef; color: #b42318; }
+.subscription-ops-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.subscription-ops-pager div { display: flex; gap: 8px; }
+.subscription-refund-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 18px; background: rgb(16 24 40 / 55%); }
+.subscription-refund-dialog { display: grid; gap: 14px; width: min(100%, 480px); padding: 22px; border-radius: 16px; background: var(--surface, #fff); box-shadow: 0 20px 60px rgb(16 24 40 / 25%); }
+.subscription-refund-dialog h3, .subscription-refund-dialog p { margin: 0; }
+.subscription-refund-dialog label { display: grid; gap: 6px; }
+.subscription-refund-actions { display: flex; justify-content: flex-end; gap: 10px; }
+@media (max-width: 900px) { .subscription-ops-breakdowns { grid-template-columns: 1fr; } }
