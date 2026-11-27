@@ -19,12 +19,13 @@ export default function OnboardingCenter({ dashboard, onNavigate }) {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [timetableCount, setTimetableCount] = useState(null)
+  const [readinessStats, setReadinessStats] = useState(dashboard?.stats || {})
 
   useEffect(() => {
     let active = true
-    schoolApi.timetable().then(result => {
-      const rows = Array.isArray(result?.data) ? result.data : Array.isArray(result?.timetable) ? result.timetable : []
-      if (active) setTimetableCount(rows.length)
+    Promise.all([schoolApi.dashboard(), schoolApi.timetable()]).then(([overview, timetable]) => {
+      const rows = Array.isArray(timetable?.data) ? timetable.data : Array.isArray(timetable?.timetable) ? timetable.timetable : []
+      if (active) { setReadinessStats(overview?.stats || {}); setTimetableCount(rows.length) }
     }).catch(() => { if (active) setTimetableCount(0) })
     return () => { active = false }
   }, [])
@@ -48,7 +49,7 @@ export default function OnboardingCenter({ dashboard, onNavigate }) {
 
   const selected = entities.find(item => item.value === entity)
   const errors = preview?.errors || []
-  const stats = dashboard?.stats || {}
+  const stats = readinessStats
   const setupSteps = [
     { label: 'Create classes and sections', page: 'classes', complete: Number(stats.total_classes) > 0 },
     { label: 'Add teachers and staff', page: 'teachers', complete: Number(stats.total_teachers) > 0 },
