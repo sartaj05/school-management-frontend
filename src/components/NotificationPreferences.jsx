@@ -9,6 +9,7 @@ const DEFAULTS = {
   timetable_alerts: true,
   service_request_alerts: true,
   exam_alerts: true,
+  calendar_alerts: true,
   pickup_alerts: true,
   teacher_schedule_alerts: true,
   channel: 'whatsapp',
@@ -64,6 +65,7 @@ export default function NotificationPreferences() {
       <label className="accessibility-check"><input type="checkbox" checked={preferences.timetable_alerts} onChange={event => update('timetable_alerts', event.target.checked)} />Timetable changes</label>
       <label className="accessibility-check"><input type="checkbox" checked={preferences.service_request_alerts} onChange={event => update('service_request_alerts', event.target.checked)} />Service-request updates and reminders</label>
       <label className="accessibility-check"><input type="checkbox" checked={preferences.exam_alerts} onChange={event => update('exam_alerts', event.target.checked)} />Exam announcements</label>
+      <label className="accessibility-check"><input type="checkbox" checked={preferences.calendar_alerts} onChange={event => update('calendar_alerts', event.target.checked)} />School calendar announcements and changes</label>
       <label className="accessibility-check"><input type="checkbox" checked={preferences.pickup_alerts} onChange={event => update('pickup_alerts', event.target.checked)} />Pickup pass updates</label>
       <label className="accessibility-check"><input type="checkbox" checked={preferences.teacher_schedule_alerts} onChange={event => update('teacher_schedule_alerts', event.target.checked)} />Teacher schedule and cover updates</label>
       </div>
