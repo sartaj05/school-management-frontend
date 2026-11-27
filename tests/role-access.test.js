@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { CORE_RELEASE_ROLES, coreRolePageMatrix, localRolePages, ROLE_PAGE_ACCESS } from '../src/lib/roleAccess.js'
 
 const CORE_ROLE_EXPECTATIONS = {
-  super_admin: ['overview', 'publicWebsite', 'schools', 'branches', 'users', 'maintenance'],
+  super_admin: ['overview', 'publicWebsite', 'schools', 'branches', 'users', 'maintenance', 'subscriptionPayments', 'demoRequests'],
   'School Admin': ['overview', 'onboarding', 'reports', 'scheduledReports', 'people', 'academics', 'academicYears', 'analytics', 'calendar', 'meetings', 'messages', 'hostel', 'audit', 'admissions', 'inventory', 'staffHr', 'payroll', 'scholarships', 'expenses', 'finance', 'transport', 'leave', 'smartClassroom', 'documents', 'exams', 'studentSupport', 'fees', 'assignments', 'library', 'teacherAssignments', 'timetable', 'subjects', 'students', 'teachers', 'parents', 'classes', 'attendance', 'attendanceReports', 'portalLinks', 'notifications', 'users', 'settings'],
   Teacher: ['overview', 'academics', 'academicYears', 'analytics', 'calendar', 'meetings', 'messages', 'reports', 'smartClassroom', 'documents', 'exams', 'studentSupport', 'assignments', 'library', 'timetable', 'subjects', 'students', 'classes', 'attendance', 'attendanceReports', 'notifications', 'settings', 'leave', 'feeCollection'],
   'Accounts Staff': ['overview', 'reports', 'scheduledReports', 'fees', 'finance', 'scholarships', 'expenses', 'settings'],
@@ -55,7 +55,7 @@ test('school admin can navigate the tenant user directory', () => {
 
 test('super admin navigation is limited to platform administration', () => {
   assert.deepEqual(new Set(localRolePages('super_admin')), new Set([
-    'overview', 'publicWebsite', 'schools', 'branches', 'users', 'maintenance',
+    'overview', 'publicWebsite', 'schools', 'branches', 'users', 'maintenance', 'subscriptionPayments', 'demoRequests',
   ]))
 })
 
