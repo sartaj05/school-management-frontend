@@ -5,6 +5,7 @@ import PublicLayout from '../components/PublicLayout'
 import Logo from '../components/Logo'
 import { schoolApi, schoolLogoUrl } from '../lib/api'
 import { translateText } from '../lib/i18n'
+import { configuredContactValue } from '../lib/publicContact'
 
 const features = [
   { Icon: UsersRound, title: 'Student & staff records', text: 'Keep every profile organized, searchable and available to the right people.', details: 'Create a reliable school directory with student, teacher, parent and staff profiles in one protected workspace.', plans: { Standard: 'Core records and directory access.', Premium: 'Core records plus richer school operations.', Enterprise: 'Core records with enterprise-wide controls.' }, included: ['Standard', 'Premium', 'Enterprise'], related: ['Students', 'Teachers', 'Parents'] },
@@ -79,8 +80,8 @@ export default function LandingPage({ language = 'en' }) {
   const subtitle = language === 'en' ? (content?.landing_subtitle || copy('heroSubtitle')) : copy('heroSubtitle')
 
   const brandName = content?.school_name || 'EduFlow School Management'
-  const contactEmail = content?.contact_email || content?.support_email || 'hello@eduflow.com'
-  const contactPhone = content?.contact_phone || content?.support_phone || '+91 98765 43210'
+  const contactEmail = configuredContactValue(content?.contact_email || content?.support_email)
+  const contactPhone = configuredContactValue(content?.contact_phone || content?.support_phone)
   useEffect(() => {
     if (!selectedFeature && !selectedPlan && !showPlanComparison) return undefined
     const closeOnEscape = event => { if (event.key === 'Escape') { setSelectedFeature(null); setSelectedPlan(null); setShowPlanComparison(false) } }
@@ -120,7 +121,7 @@ export default function LandingPage({ language = 'en' }) {
         <div className="connected-school-copy"><span className="section-kicker">A connected school day</span><h2>Every role has a clear next step.</h2><p>School records become useful when the right people can act on them.</p><ol><li><b>Admin prepares the school</b><span>Connect people, classes and access.</span></li><li><b>Teachers manage daily learning</b><span>Record attendance, publish work and share feedback.</span></li><li><b>Families stay informed</b><span>Review the timetable, results, fees and messages.</span></li></ol><Link to="/admissions/apply" className="text-link">Apply for admission <ArrowRight size={16}/></Link></div>
       </section>
 
-      <section className="cta-section container"><div><span>EduFlow by WSI Gloabal</span><h2>Your next school day, organized.</h2><p>Talk to us about the right plan for your school.</p></div><Link className="button button-white" to="/contact">Contact our team <ArrowRight size={18} /></Link></section>
+      <section className="cta-section container"><div><span>EduFlow by WSI Global</span><h2>Your next school day, organized.</h2><p>Talk to us about the right plan for your school.</p></div><Link className="button button-white" to="/contact">Contact our team <ArrowRight size={18} /></Link></section>
     </main>
     <footer id="contact" className="landing-footer">
       <div className="landing-footer-inner">
@@ -129,13 +130,13 @@ export default function LandingPage({ language = 'en' }) {
             <Link to="/" aria-label={`${brandName} home`}>
               {brandLogo ? <img className="landing-footer-logo" src={brandLogo} alt={`${brandName} logo`} /> : <Logo />}
             </Link>
-            <p>School management by <strong>WSI Gloabal.</strong></p>
+            <p>School management by <strong>WSI Global.</strong></p>
           </div>
           <div className="landing-footer-contact">
             <h2>Get in touch</h2>
-            <a href={`mailto:${contactEmail}`}><Mail size={17} aria-hidden="true" /><span>{contactEmail}</span></a>
-            <a href={`tel:${contactPhone.replace(/[^+\d]/g, '')}`}><Phone size={17} aria-hidden="true" /><span>{contactPhone}</span></a>
-            <p><Clock size={17} aria-hidden="true" /><span>{content?.support_note || 'Technical support during school hours.'}</span></p>
+            {contactEmail && <a href={`mailto:${contactEmail}`}><Mail size={17} aria-hidden="true" /><span>{contactEmail}</span></a>}
+            {contactPhone && <a href={`tel:${contactPhone.replace(/[^+\d]/g, '')}`}><Phone size={17} aria-hidden="true" /><span>{contactPhone}</span></a>}
+            <p><Clock size={17} aria-hidden="true" /><span>{content?.support_note || 'Request a demo and we will follow up with contact details.'}</span></p>
           </div>
         </div>
         <div className="landing-footer-bottom"><small>© {new Date().getFullYear()} {brandName}</small></div>
