@@ -97,7 +97,7 @@ export default function LandingPage({ language = 'en' }) {
     <main className="landing-refresh">
       <section className="hero container">
         <div className="hero-copy">
-          <div className="eyebrow"><Sparkles size={15} /> EduFlow by WSI Gloabal</div>
+          <div className="eyebrow"><Sparkles size={15} /> EduFlow by WSI Global</div>
           <h1>{title}</h1>
           <p>{subtitle}</p>
           <div className="hero-actions"><Link className="button" to="/login">{copy('exploreDashboard')} <ArrowRight size={18} /></Link><a className="text-link" href="#plans">Find your plan <ArrowRight size={16}/></a></div>
