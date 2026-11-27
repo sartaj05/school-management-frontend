@@ -20,8 +20,11 @@ export default function SubscriptionPaymentOperations() {
 
   useEffect(() => {
     let active = true
-    setLoading(true); setError('')
-    schoolApi.superAdminSubscriptionPayments({ ...filters, page, per_page: 25 })
+    Promise.resolve().then(() => {
+      if (!active) return null
+      setLoading(true); setError('')
+      return schoolApi.superAdminSubscriptionPayments({ ...filters, page, per_page: 25 })
+    })
       .then(value => { if (active) setResult(value) })
       .catch(failure => { if (active) setError(failure.message || 'Could not load subscription payments.') })
       .finally(() => { if (active) setLoading(false) })

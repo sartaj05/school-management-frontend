@@ -1,5 +1,5 @@
 import { CalendarCheck, RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { schoolApi } from '../lib/api'
 
 const isoDay = value => value.toISOString().slice(0, 10)
@@ -13,13 +13,17 @@ export default function TeacherAgenda() {
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
 
-  async function load() {
+  const load = useCallback(async () => {
+    await Promise.resolve()
     setBusy(true); setError('')
     try { const result = await schoolApi.teacherAgenda(from, to); setAgenda(result.agenda || []); }
     catch (failure) { setError(failure.message || 'Could not load your schedule.') }
     finally { setBusy(false) }
-  }
-  useEffect(() => { load() }, [from, to])
+  }, [from, to])
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load() }, 0)
+    return () => window.clearTimeout(timer)
+  }, [load])
 
   const visible = agenda.filter(item => kind === 'all' || item.type === kind)
   return <section className="data-panel portal-action-panel teacher-agenda">

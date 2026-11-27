@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { CreditCard, Download, RefreshCw } from 'lucide-react'
 import { schoolApi } from '../lib/api'
 import './SubscriptionBilling.css'
@@ -33,7 +33,8 @@ export default function SubscriptionBilling() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  async function load() {
+  const load = useCallback(async () => {
+    await Promise.resolve()
     setLoading(true); setError('')
     try {
       const result = await schoolApi.subscriptionBilling()
@@ -41,8 +42,11 @@ export default function SubscriptionBilling() {
       setPlan(result.subscription?.plan || 'standard')
     } catch (failure) { setError(failure.message || 'Could not load subscription billing.') }
     finally { setLoading(false) }
-  }
-  useEffect(() => { load() }, [])
+  }, [])
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load() }, 0)
+    return () => window.clearTimeout(timer)
+  }, [load])
 
   async function renew() {
     setBusy(true); setError(''); setNotice('')
