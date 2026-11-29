@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { MessageCircle, Plus, Search, Send } from 'lucide-react'
+import { ChevronLeft, MessageCircle, Plus, Search, Send } from 'lucide-react'
 import { api } from '../lib/api'
 import './SchoolChat.css'
 
@@ -73,12 +73,10 @@ export default function SchoolChat({ user, initialConversationId }) {
   }, [pane, search])
 
   useEffect(() => {
-    if (!selected) { setConversation(null); setMessages([]); latestId.current = 0; return undefined }
+    if (!selected) { latestId.current = 0; return undefined }
     let live = true
     let running = false
     latestId.current = 0
-    setConversation(null)
-    setMessages([])
     const refresh = async () => {
       if (running || document.hidden) return
       running = true
@@ -91,14 +89,13 @@ export default function SchoolChat({ user, initialConversationId }) {
           setMessages(current => [...current, ...result.data.filter(item => item.id > latestId.current)])
           latestId.current = Math.max(latestId.current, ...result.data.map(item => item.id))
         }
-        await loadChats()
       } catch (failure) { if (live) setError(failure.message) }
       finally { running = false }
     }
     refresh()
     const timer = setInterval(refresh, 5000)
     return () => { live = false; clearInterval(timer) }
-  }, [selected, loadChats])
+  }, [selected])
 
   useEffect(() => {
     messageList.current?.scrollTo({ top: messageList.current.scrollHeight, behavior: 'smooth' })
@@ -124,6 +121,8 @@ export default function SchoolChat({ user, initialConversationId }) {
   function openChat(row) {
     setSelected(row.id)
     setConversation({ partner_id: row.partner_id, partner_name: row.partner_name, partner_role: row.partner_role })
+    setMessages([])
+    latestId.current = 0
     setNewContact(null)
     setDraft('')
     setError('')
@@ -145,7 +144,7 @@ export default function SchoolChat({ user, initialConversationId }) {
 
   const active = conversation || (newContact && { partner_name: newContact.name, partner_role: newContact.role })
 
-  return <section className="school-chat" aria-label="School chat">
+  return <section className={`school-chat${active ? ' has-active-chat' : ''}`} aria-label="School chat">
     <aside className="school-chat-sidebar">
       <div className="school-chat-sidebar-head"><div><span>YOUR SCHOOL</span><h3>School chat</h3></div><button type="button" aria-label="Start a new chat" onClick={() => { setPane('contacts'); setSearch(''); setNewContact(null); setSelected(null); setConversation(null); setMessages([]) }}><Plus size={18}/></button></div>
       <div className="school-chat-search"><Search size={16}/><input aria-label="Search chats or school contacts" placeholder="Search people or chats" value={search} onChange={event => setSearch(event.target.value)}/></div>
@@ -167,7 +166,7 @@ export default function SchoolChat({ user, initialConversationId }) {
     </aside>
     <div className="school-chat-main">
       {active ? <>
-        <header className="school-chat-header"><span className="school-chat-avatar">{active.partner_name?.slice(0, 1)?.toUpperCase() || 'U'}</span><div><b>{active.partner_name}</b><small>{active.partner_role} · Same school</small></div></header>
+        <header className="school-chat-header"><button className="school-chat-back" type="button" onClick={() => { setSelected(null); setNewContact(null); setConversation(null); setMessages([]); setPane('chats') }} aria-label="Back to chat list"><ChevronLeft size={19}/></button><span className="school-chat-avatar">{active.partner_name?.slice(0, 1)?.toUpperCase() || 'U'}</span><div><b>{active.partner_name}</b><small>{active.partner_role} · Same school</small></div></header>
         {error && <p className="school-chat-error" role="alert">{error}</p>}
         <div className="school-chat-messages" ref={messageList} aria-live="polite">
           {!messages.length && <div className="school-chat-first-message">Start a conversation with {active.partner_name}.</div>}

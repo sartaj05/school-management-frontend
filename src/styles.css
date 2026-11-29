@@ -246,6 +246,12 @@ input,select,textarea{max-width:100%}
   .login-panel{padding-inline:16px}
 }
 
+/* Keep mobile text fields legible without triggering browser zoom on focus. */
+@media(max-width:600px){
+  #root input,#root select,#root textarea{font-size:16px}
+  .app-shell .sidebar{padding-bottom:max(18px,env(safe-area-inset-bottom))}
+}
+
 /* Payroll controls */
 .payroll-management{display:grid;gap:20px;min-width:0}
 .payroll-management .editor-card,.payroll-management .page-actions{margin-bottom:0}

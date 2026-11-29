@@ -31,8 +31,8 @@
 @keyframes assistant-pulse { from { opacity: .55; } to { opacity: 1; } }
 
 @media (max-width: 600px) {
-  .eduflow-assistant-launcher { right: 14px; bottom: 14px; min-height: 45px; }
-  .eduflow-assistant { right: 10px; bottom: 69px; width: calc(100vw - 20px); height: min(560px,calc(100dvh - 84px)); }
+  .eduflow-assistant-launcher { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); min-height: 45px; }
+  .eduflow-assistant { right: 10px; bottom: calc(69px + env(safe-area-inset-bottom)); width: calc(100vw - 20px); height: min(560px,calc(100dvh - 84px)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
