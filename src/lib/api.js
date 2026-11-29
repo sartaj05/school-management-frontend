@@ -198,6 +198,7 @@ async function revokeToken(path, token) {
 }
 
 export const schoolApi = {
+  assistantQuery: (question) => api('/assistant/query', { method: 'POST', body: JSON.stringify({ question }) }),
   schoolLogin: (values) => api('/auth/login', { method: 'POST', body: JSON.stringify(values), validateResponse: loginResponse }),
   mfaStatus: () => api('/auth/mfa/status'),
   mfaSetup: () => api('/auth/mfa/setup', { method: 'POST' }),
