@@ -49,14 +49,24 @@ async function authenticatedFetch(path, options = {}) {
     if (currentScope !== accountScope) throw new ApiError('School account changed. Reopen this draft.', 409)
   }
   const isForm = fetchOptions.body instanceof FormData
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...fetchOptions,
-    headers: {
-      ...(!isForm && fetchOptions.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...fetchOptions.headers,
-    },
-  })
+  let response
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...fetchOptions,
+      headers: {
+        ...(!isForm && fetchOptions.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...fetchOptions.headers,
+      },
+    })
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error
+    throw new ApiError(
+      'The school API could not be reached. Check the deployed API URL, Flask health, and CORS settings.',
+      503,
+      { code: 'api_unreachable' },
+    )
+  }
   requireSession(sessionGuard)
   const refreshToken = sessionStorage.getItem('school_refresh_token')
   if (response.status === 401 && retry && refreshToken && path !== '/auth/refresh') {
