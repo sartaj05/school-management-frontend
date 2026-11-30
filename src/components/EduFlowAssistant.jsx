@@ -92,7 +92,7 @@ export default function EduFlowAssistant({ user }) {
     try {
       const response = await schoolApi.assistantQuery(clean)
       setApiUnavailable(false)
-      setMessages(current => [...current, { role: 'assistant', text: response.answer, mode: response.mode }])
+      setMessages(current => [...current, { role: 'assistant', text: response.answer, mode: response.mode, source: response.source, asOf: response.as_of }])
       setSuggestions(response.suggestions || [])
     } catch {
       setApiUnavailable(true)
@@ -120,7 +120,7 @@ export default function EduFlowAssistant({ user }) {
       <div className="eduflow-assistant-messages" ref={historyRef} aria-live="polite">
         {messages.map((item, index) => <article className={`eduflow-assistant-message is-${item.role}`} key={`${index}-${item.role}`}>
           <p>{item.text}</p>
-          {item.role === 'assistant' && item.mode && <small>{item.mode === 'database' ? 'From your permitted school data' : item.mode === 'ai' ? 'AI help' : 'Built-in help'}</small>}
+          {item.role === 'assistant' && item.mode && <small>{item.mode === 'database' ? `From permitted ${item.source?.scope === 'linked_student' ? 'linked student' : item.source?.scope === 'platform' ? 'platform' : 'school'} records${item.asOf ? ` · As of ${new Date(item.asOf).toLocaleString()}` : ''}` : item.mode === 'ai' ? 'AI help · general guidance' : 'Built-in help'}</small>}
         </article>)}
         {busy && <article className="eduflow-assistant-message is-assistant" aria-label="Assistant is thinking"><p className="eduflow-assistant-typing">EduFlow is preparing an answer…</p></article>}
         {!busy && suggestions.length > 0 && <div className="eduflow-assistant-suggestions" aria-label="Suggested questions">
