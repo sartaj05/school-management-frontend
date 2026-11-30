@@ -1,7 +1,7 @@
 .eduflow-assistant-launcher { position: fixed; right: 24px; bottom: 22px; z-index: 950; display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 0 16px; border: 0; border-radius: 999px; background: linear-gradient(135deg,#5b4ce2,#4435c8); color: #fff; box-shadow: 0 10px 28px rgb(46 38 133 / 28%); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .eduflow-assistant-launcher:hover { transform: translateY(-1px); box-shadow: 0 14px 34px rgb(46 38 133 / 34%); }
 .eduflow-assistant-launcher.is-open { width: 46px; min-height: 46px; justify-content: center; padding: 0; }
-.eduflow-assistant { position: fixed; right: 24px; bottom: 82px; z-index: 950; display: grid; grid-template-rows: auto auto minmax(180px,1fr) auto auto; width: min(390px,calc(100vw - 28px)); height: min(600px,calc(100dvh - 118px)); overflow: hidden; border: 1px solid #e2e1ed; border-radius: 18px; background: #fff; color: #22233a; box-shadow: 0 22px 70px rgb(23 22 52 / 22%); }
+.eduflow-assistant { position: fixed; right: 24px; bottom: 82px; z-index: 950; display: grid; grid-template-rows: auto auto auto minmax(180px,1fr) auto auto; width: min(390px,calc(100vw - 28px)); height: min(600px,calc(100dvh - 118px)); overflow: hidden; border: 1px solid #e2e1ed; border-radius: 18px; background: #fff; color: #22233a; box-shadow: 0 22px 70px rgb(23 22 52 / 22%); }
 .eduflow-assistant-head { display: flex; align-items: center; gap: 10px; padding: 15px 16px; border-bottom: 1px solid #ecebf3; background: #fcfbff; }
 .eduflow-assistant-mark { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; border-radius: 12px; background: #efedff; color: #5848d6; }
 .eduflow-assistant-head>div { display: grid; min-width: 0; flex: 1; gap: 3px; }
@@ -10,6 +10,7 @@
 .eduflow-assistant-head>button { display: grid; width: 34px; height: 34px; place-items: center; border: 0; border-radius: 9px; background: transparent; color: #6e6d80; cursor: pointer; }
 .eduflow-assistant-head>button:hover { background: #f0eef9; }
 .eduflow-assistant-privacy { padding: 9px 16px; border-bottom: 1px solid #f0eff5; background: #f8f7ff; color: #66627d; font-size: 10px; line-height: 1.45; }
+.eduflow-assistant-connection { padding: 8px 16px; border-bottom: 1px solid #f2e5bb; background: #fff9e8; color: #75510a; font-size: 10px; line-height: 1.45; }
 .eduflow-assistant-messages { display: flex; min-height: 0; flex-direction: column; gap: 11px; overflow-y: auto; padding: 16px; overscroll-behavior: contain; }
 .eduflow-assistant-message { width: fit-content; max-width: 91%; padding: 10px 12px; border-radius: 13px; }
 .eduflow-assistant-message p { margin: 0; font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
