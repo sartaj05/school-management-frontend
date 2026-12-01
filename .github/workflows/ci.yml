@@ -41,11 +41,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # Pin the coordinated API contract; update this SHA when changing it.
+      - name: Validate private API checkout access
+        env:
+          API_REPO_READ_TOKEN: ${{ secrets.API_REPO_READ_TOKEN }}
+        run: |
+          if [ -z "$API_REPO_READ_TOKEN" ]; then
+            echo "::error::Add the API_REPO_READ_TOKEN repository Actions secret with read-only Contents access to the private Flask repository. See docs/ci-smoke.md."
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           repository: SABIR02071992/Flak-API---For-School-Management-System-app
           token: ${{ secrets.API_REPO_READ_TOKEN }}
-          ref: 2803b96bfdeb52787559a6c564f3ee56b2d27484
+          ref: 5e42856edfff2baec6ad5f9c239727665353a563
           path: api
       - uses: actions/setup-python@v5
         with:
@@ -68,12 +76,21 @@ jobs:
         run: |
           npm run dev -- --host 127.0.0.1 > vite.log 2>&1 &
           curl --retry 30 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:5173
-      - name: Exercise browser workflows against PostgreSQL API
+      - name: Exercise browser workflows against PostgreSQL API and feature harnesses
         env:
           E2E_SCHOOL_DOMAIN: eduflow_demo_ci_smoke
           E2E_ADMIN_EMAIL: demo.admin@eduflow.test
           E2E_ADMIN_PASSWORD: DemoOnly@12345
-        run: npx playwright test e2e/release_smoke.spec.js e2e/subscription.spec.js e2e/bank_pagination.spec.js
+        run: >-
+          npx playwright test
+          e2e/release_smoke.spec.js
+          e2e/subscription.spec.js
+          e2e/bank_pagination.spec.js
+          e2e/online_exams.spec.js
+          e2e/pickup_passes.spec.js
+          e2e/family_service_requests.spec.js
+          e2e/timetable_builder.spec.js
+          e2e/school_timetable_planner.spec.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
