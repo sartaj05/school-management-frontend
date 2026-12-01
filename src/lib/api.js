@@ -1,5 +1,14 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 
+export function schoolChatRealtimeUrl() {
+  const url = new URL(API_BASE, window.location.origin)
+  url.pathname = `${url.pathname.replace(/\/$/, '')}/messages/realtime`
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+  url.search = ''
+  url.hash = ''
+  return url.toString()
+}
+
 export function schoolLogoUrl(logoPath) {
   if (!logoPath) return ''
   const normalized = logoPath.replaceAll('\\', '/')
