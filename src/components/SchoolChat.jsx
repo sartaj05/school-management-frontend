@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, MessageCircle, Plus, Search, Send, UsersRound } from 'lucide-react'
-import { api } from '../lib/api'
+import { api, downloadApi } from '../lib/api'
 import './SchoolChat.css'
 import './SchoolChatGroups.css'
 
@@ -34,6 +34,7 @@ export default function SchoolChat({ user, initialConversationId }) {
   const [search, setSearch] = useState('')
   const [pane, setPane] = useState('chats')
   const [draft, setDraft] = useState('')
+  const [attachment, setAttachment] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [groupTitle, setGroupTitle] = useState('')
@@ -111,17 +112,32 @@ export default function SchoolChat({ user, initialConversationId }) {
   async function send(event) {
     event.preventDefault()
     const body = draft.trim()
-    if (!body || busy) return
+    if ((!body && !attachment) || busy) return
     setBusy(true)
     setError('')
     try {
       const result = selected
-        ? await api(`/messages/direct/conversations/${selected}/messages`, { method: 'POST', body: JSON.stringify({ body }) })
-        : await api('/messages/direct/conversations', { method: 'POST', body: JSON.stringify({ recipient_user_id: newContact.id, body }) })
+        ? await api(`/messages/direct/conversations/${selected}/messages`, { method: 'POST', body: JSON.stringify({ body, attachment_file_id: attachment?.id }) })
+        : await api('/messages/direct/conversations', { method: 'POST', body: JSON.stringify({ recipient_user_id: newContact.id, body, attachment_file_id: attachment?.id }) })
       setDraft('')
+      setAttachment(null)
       if (!selected) { setSelected(result.conversation_id); setNewContact(null); setPane('chats') }
       await loadChats()
     } catch (failure) { setError(failure.message || 'Message could not be sent. Please retry.') }
+    finally { setBusy(false) }
+  }
+
+  async function uploadAttachment(file) {
+    if (!file) return
+    setBusy(true)
+    setError('')
+    try {
+      const form = new FormData()
+      form.append('category', 'message')
+      form.append('file', file)
+      const result = await api('/documents/files', { method: 'POST', body: form })
+      setAttachment({ id: result.file.id, name: result.file.original_filename })
+    } catch (failure) { setError(failure.message || 'Attachment upload failed.') }
     finally { setBusy(false) }
   }
 
@@ -194,6 +210,7 @@ export default function SchoolChat({ user, initialConversationId }) {
     latestId.current = 0
     setNewContact(null)
     setDraft('')
+    setAttachment(null)
     setError('')
   }
 
@@ -206,6 +223,7 @@ export default function SchoolChat({ user, initialConversationId }) {
       setConversation({ partner_id: contact.id, partner_name: contact.name, partner_role: contact.role })
       setMessages([])
       setDraft('')
+      setAttachment(null)
     }
     setPane('chats')
     setError('')
@@ -215,7 +233,7 @@ export default function SchoolChat({ user, initialConversationId }) {
 
   return <section className={`school-chat${active ? ' has-active-chat' : ''}`} aria-label="School chat">
     <aside className="school-chat-sidebar">
-      <div className="school-chat-sidebar-head"><div><span>YOUR SCHOOL</span><h3>School chat</h3></div><div className="school-chat-head-actions"><button type="button" aria-label="Start a new chat" onClick={() => { setPane('contacts'); setSearch(''); setNewContact(null); setSelected(null); setConversation(null); setMessages([]) }}><Plus size={18}/></button><button type="button" aria-label="Create a group chat" onClick={() => { setPane('group'); setSearch(''); setGroupSelection([]); setGroupTitle(''); setNewContact(null); setSelected(null); setConversation(null); setMessages([]) }}><UsersRound size={17}/></button></div></div>
+      <div className="school-chat-sidebar-head"><div><span>YOUR SCHOOL</span><h3>School chat</h3></div><div className="school-chat-head-actions"><button type="button" aria-label="Start a new chat" onClick={() => { setPane('contacts'); setSearch(''); setNewContact(null); setSelected(null); setConversation(null); setMessages([]); setAttachment(null) }}><Plus size={18}/></button><button type="button" aria-label="Create a group chat" onClick={() => { setPane('group'); setSearch(''); setGroupSelection([]); setGroupTitle(''); setNewContact(null); setSelected(null); setConversation(null); setMessages([]); setAttachment(null) }}><UsersRound size={17}/></button></div></div>
       <div className="school-chat-search"><Search size={16}/><input aria-label="Search chats or school contacts" placeholder="Search people or chats" value={search} onChange={event => setSearch(event.target.value)}/></div>
       <div className="school-chat-tabs"><button type="button" className={pane === 'chats' ? 'active' : ''} onClick={() => setPane('chats')}>Chats</button><button type="button" className={pane === 'contacts' ? 'active' : ''} onClick={() => setPane('contacts')}>People</button><button type="button" className={pane === 'group' ? 'active' : ''} onClick={() => { setPane('group'); setGroupSelection([]) }}>New group</button></div>
       <div className="school-chat-list">
@@ -243,13 +261,13 @@ export default function SchoolChat({ user, initialConversationId }) {
     </aside>
     <div className="school-chat-main">
       {active ? <>
-        <header className="school-chat-header"><button className="school-chat-back" type="button" onClick={() => { setSelected(null); setNewContact(null); setConversation(null); setMessages([]); setPane('chats') }} aria-label="Back to chat list"><ChevronLeft size={19}/></button><span className="school-chat-avatar">{active.kind === 'group' ? <UsersRound size={17}/> : active.partner_name?.slice(0, 1)?.toUpperCase() || 'U'}</span><div><b>{active.partner_name}</b><small>{active.kind === 'group' ? `${active.member_count || active.members?.length || ''} members · Same school` : `${active.partner_role} · Same school`}</small></div>{active.kind === 'group' && active.member_role === 'owner' && <button className="school-chat-manage" type="button" onClick={showGroupMembers}>Members</button>}</header>
+        <header className="school-chat-header"><button className="school-chat-back" type="button" onClick={() => { setSelected(null); setNewContact(null); setConversation(null); setMessages([]); setPane('chats'); setAttachment(null) }} aria-label="Back to chat list"><ChevronLeft size={19}/></button><span className="school-chat-avatar">{active.kind === 'group' ? <UsersRound size={17}/> : active.partner_name?.slice(0, 1)?.toUpperCase() || 'U'}</span><div><b>{active.partner_name}</b><small>{active.kind === 'group' ? `${active.member_count || active.members?.length || ''} members · Same school` : `${active.partner_role} · Same school`}</small></div>{active.kind === 'group' && active.member_role === 'owner' && <button className="school-chat-manage" type="button" onClick={showGroupMembers}>Members</button>}</header>
         {error && <p className="school-chat-error" role="alert">{error}</p>}
         <div className="school-chat-messages" ref={messageList} aria-live="polite">
           {!messages.length && <div className="school-chat-first-message">Start a conversation with {active.partner_name}.</div>}
-          {messages.map(message => <article key={message.id} className={`school-chat-message${message.sender_user_id === Number(user?.id) ? ' own' : ''}`}><b>{message.sender_name}</b><p>{message.body}</p><small>{timeLabel(message.created_at)}{message.sender_user_id === Number(user?.id) ? ` · ${message.read_by_recipient ? 'Read' : 'Sent'}` : ''}</small></article>)}
+          {messages.map(message => <article key={message.id} className={`school-chat-message${message.sender_user_id === Number(user?.id) ? ' own' : ''}`}><b>{message.sender_name}</b>{message.body && <p>{message.body}</p>}{message.attachment_file_id && <button type="button" className="school-chat-attachment" onClick={() => downloadApi(`/documents/files/${message.attachment_file_id}`, message.attachment_filename || 'chat-attachment').catch(failure => setError(failure.message))}>📎 {message.attachment_filename || 'Download attachment'}</button>}<small>{timeLabel(message.created_at)}{message.sender_user_id === Number(user?.id) ? ` · ${message.read_by_recipient ? 'Read' : 'Sent'}` : ''}</small></article>)}
         </div>
-        <form className="school-chat-compose" onSubmit={send}><textarea aria-label="Write a message" placeholder="Write a message…" value={draft} maxLength={2000} rows={2} disabled={busy} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form.requestSubmit() } }}/><button type="submit" aria-label="Send message" disabled={busy || !draft.trim()}><Send size={17}/></button></form>
+        <form className="school-chat-compose" onSubmit={send}>{attachment && <div className="school-chat-attachment-pending">📎 {attachment.name}<button type="button" disabled={busy} onClick={() => setAttachment(null)}>Remove</button></div>}<textarea aria-label="Write a message" placeholder="Write a message…" value={draft} maxLength={2000} rows={2} disabled={busy} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form.requestSubmit() } }}/><label className="school-chat-attach-button" title="Attach a photo or PDF"><input aria-label="Attach a photo or PDF" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" disabled={busy} onChange={event => { uploadAttachment(event.target.files?.[0]); event.target.value = '' }}/><span>Attach</span></label><button type="submit" aria-label="Send message" disabled={busy || (!draft.trim() && !attachment)}><Send size={17}/></button></form>
       </> : <div className="school-chat-welcome"><span><MessageCircle size={27}/></span><h3>Chat with your school</h3><p>Start a private conversation with any active member of your school.</p><button type="button" onClick={() => { setPane('contacts'); setSearch('') }}>Browse school contacts</button></div>}
     </div>
     {memberDialog && <div className="school-chat-dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setMemberDialog(false) }}><section className="school-chat-dialog" role="dialog" aria-modal="true" aria-labelledby="school-chat-members-title"><header><h3 id="school-chat-members-title">Manage group members</h3><button type="button" onClick={() => setMemberDialog(false)} aria-label="Close members dialog">×</button></header><p>Only the group owner can change membership.</p><div className="school-chat-member-list">{groupMembers.map(member => <div key={member.id}><span><b>{member.name}</b><small>{member.role} · {member.member_role}</small></span>{member.member_role !== 'owner' && <button type="button" disabled={busy} onClick={() => removeGroupMember(member.id)}>Remove</button>}</div>)}</div><h4>Add active school members</h4><div className="school-chat-member-options">{groupContacts.filter(person => !groupMembers.some(member => member.id === person.id)).map(person => <label key={person.id}><input type="checkbox" checked={memberSelection.includes(person.id)} onChange={event => setMemberSelection(current => event.target.checked ? [...current, person.id] : current.filter(id => id !== person.id))}/>{person.name} <small>{person.role}</small></label>)}</div><button className="school-chat-add-members" type="button" disabled={busy || !memberSelection.length} onClick={addGroupMembers}>{busy ? 'Saving…' : 'Add selected members'}</button></section></div>}
