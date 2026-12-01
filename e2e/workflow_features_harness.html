@@ -4,7 +4,7 @@ import {createRoot} from 'react-dom/client'
 import {ConfirmationDialogHost} from '/src/components/ConfirmationDialog.jsx'
 import '/src/styles.css'
 const params=new URLSearchParams(location.search)
-const name={planner:'SchoolTimetablePlanner',timetable:'TimetableBuilder',permissions:'StaffPermissions',exams:'OnlineExams',pickup:'PickupPasses',requests:'FamilyServiceRequests'}[params.get('feature')]
+const name={planner:'SchoolTimetablePlanner',timetable:'TimetableBuilder',permissions:'StaffPermissions',exams:'OnlineExams',pickup:'PickupPasses',requests:'FamilyServiceRequests',chat:'SchoolChat'}[params.get('feature')]
 const component=(await import(/* @vite-ignore */ '/src/components/'+name+'.jsx')).default
 createRoot(document.getElementById('root')).render(React.createElement(React.Fragment,null,React.createElement(component,{user:{id:1,role:params.get('role')||'School Admin'}}),React.createElement(ConfirmationDialogHost)))
 </script></body></html>

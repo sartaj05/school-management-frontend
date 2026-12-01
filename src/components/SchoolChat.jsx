@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, MessageCircle, Plus, Search, Send } from 'lucide-react'
+import { ChevronLeft, MessageCircle, Plus, Search, Send, UsersRound } from 'lucide-react'
 import { api } from '../lib/api'
 import './SchoolChat.css'
+import './SchoolChatGroups.css'
 
 function timeLabel(value) {
   if (!value) return ''
@@ -35,6 +36,12 @@ export default function SchoolChat({ user, initialConversationId }) {
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [groupTitle, setGroupTitle] = useState('')
+  const [groupSelection, setGroupSelection] = useState([])
+  const [memberDialog, setMemberDialog] = useState(false)
+  const [groupMembers, setGroupMembers] = useState([])
+  const [groupContacts, setGroupContacts] = useState([])
+  const [memberSelection, setMemberSelection] = useState([])
   const latestId = useRef(0)
   const messageList = useRef(null)
 
@@ -64,9 +71,9 @@ export default function SchoolChat({ user, initialConversationId }) {
   }, [search, selected, user?.id])
 
   useEffect(() => {
-    if (pane !== 'contacts') return undefined
+    if (pane !== 'contacts' && pane !== 'group') return undefined
     let live = true
-    const timer = setTimeout(() => api(`/messages/direct/contacts?${new URLSearchParams({ q: search })}`)
+    const timer = setTimeout(() => api(`/messages/direct/contacts?${new URLSearchParams({ q: search, limit: pane === 'group' ? '50' : '30' })}`)
       .then(result => { if (live) setContacts(result.data || []) })
       .catch(failure => { if (live) setError(failure.message) }), 200)
     return () => { live = false; clearTimeout(timer) }
@@ -118,9 +125,71 @@ export default function SchoolChat({ user, initialConversationId }) {
     finally { setBusy(false) }
   }
 
+  async function createGroup(event) {
+    event.preventDefault()
+    if (busy || !groupTitle.trim() || !groupSelection.length) return
+    setBusy(true)
+    setError('')
+    try {
+      const result = await api('/messages/groups', {
+        method: 'POST',
+        body: JSON.stringify({ title: groupTitle.trim(), member_user_ids: groupSelection }),
+      })
+      setSelected(result.conversation_id)
+      setConversation({ id: result.conversation_id, kind: 'group', title: groupTitle.trim(), partner_name: groupTitle.trim(), partner_role: 'Group', member_role: 'owner' })
+      setGroupTitle('')
+      setGroupSelection([])
+      setPane('chats')
+    } catch (failure) { setError(failure.message || 'Group could not be created.') }
+    finally { setBusy(false) }
+  }
+
+  async function showGroupMembers() {
+    if (!selected || conversation?.kind !== 'group') return
+    setBusy(true)
+    setError('')
+    try {
+      const [detail, people] = await Promise.all([
+        api(`/messages/direct/conversations/${selected}`),
+        api('/messages/direct/contacts?limit=50'),
+      ])
+      setConversation(detail.conversation)
+      setGroupMembers(detail.conversation.members || [])
+      setGroupContacts(people.data || [])
+      setMemberSelection([])
+      setMemberDialog(true)
+    } catch (failure) { setError(failure.message || 'Group membership could not be loaded.') }
+    finally { setBusy(false) }
+  }
+
+  async function addGroupMembers() {
+    if (!selected || !memberSelection.length || busy) return
+    setBusy(true)
+    try {
+      await api(`/messages/groups/${selected}/members`, {
+        method: 'POST', body: JSON.stringify({ member_user_ids: memberSelection }),
+      })
+      const detail = await api(`/messages/direct/conversations/${selected}`)
+      setConversation(detail.conversation)
+      setGroupMembers(detail.conversation.members || [])
+      setMemberSelection([])
+    } catch (failure) { setError(failure.message || 'Members could not be added.') }
+    finally { setBusy(false) }
+  }
+
+  async function removeGroupMember(memberId) {
+    if (!selected || busy) return
+    setBusy(true)
+    try {
+      await api(`/messages/groups/${selected}/members/${memberId}`, { method: 'DELETE' })
+      setGroupMembers(current => current.filter(member => member.id !== memberId))
+    } catch (failure) { setError(failure.message || 'Member could not be removed.') }
+    finally { setBusy(false) }
+  }
+
   function openChat(row) {
     setSelected(row.id)
-    setConversation({ partner_id: row.partner_id, partner_name: row.partner_name, partner_role: row.partner_role })
+    setConversation({ ...row, partner_id: row.partner_id, partner_name: row.partner_name, partner_role: row.partner_role })
     setMessages([])
     latestId.current = 0
     setNewContact(null)
@@ -129,7 +198,7 @@ export default function SchoolChat({ user, initialConversationId }) {
   }
 
   function startChat(contact) {
-    const existing = chats.find(row => row.partner_id === contact.id)
+    const existing = chats.find(row => row.kind === 'direct' && row.partner_id === contact.id)
     if (existing) openChat(existing)
     else {
       setSelected(null)
@@ -146,15 +215,23 @@ export default function SchoolChat({ user, initialConversationId }) {
 
   return <section className={`school-chat${active ? ' has-active-chat' : ''}`} aria-label="School chat">
     <aside className="school-chat-sidebar">
-      <div className="school-chat-sidebar-head"><div><span>YOUR SCHOOL</span><h3>School chat</h3></div><button type="button" aria-label="Start a new chat" onClick={() => { setPane('contacts'); setSearch(''); setNewContact(null); setSelected(null); setConversation(null); setMessages([]) }}><Plus size={18}/></button></div>
+      <div className="school-chat-sidebar-head"><div><span>YOUR SCHOOL</span><h3>School chat</h3></div><div className="school-chat-head-actions"><button type="button" aria-label="Start a new chat" onClick={() => { setPane('contacts'); setSearch(''); setNewContact(null); setSelected(null); setConversation(null); setMessages([]) }}><Plus size={18}/></button><button type="button" aria-label="Create a group chat" onClick={() => { setPane('group'); setSearch(''); setGroupSelection([]); setGroupTitle(''); setNewContact(null); setSelected(null); setConversation(null); setMessages([]) }}><UsersRound size={17}/></button></div></div>
       <div className="school-chat-search"><Search size={16}/><input aria-label="Search chats or school contacts" placeholder="Search people or chats" value={search} onChange={event => setSearch(event.target.value)}/></div>
-      <div className="school-chat-tabs"><button type="button" className={pane === 'chats' ? 'active' : ''} onClick={() => setPane('chats')}>Chats</button><button type="button" className={pane === 'contacts' ? 'active' : ''} onClick={() => setPane('contacts')}>School contacts</button></div>
+      <div className="school-chat-tabs"><button type="button" className={pane === 'chats' ? 'active' : ''} onClick={() => setPane('chats')}>Chats</button><button type="button" className={pane === 'contacts' ? 'active' : ''} onClick={() => setPane('contacts')}>People</button><button type="button" className={pane === 'group' ? 'active' : ''} onClick={() => { setPane('group'); setGroupSelection([]) }}>New group</button></div>
       <div className="school-chat-list">
         {pane === 'chats' ? <>
           {chats.map(row => <button type="button" key={row.id} className={`school-chat-list-item${selected === row.id ? ' selected' : ''}`} onClick={() => openChat(row)}>
-            <span className="school-chat-avatar">{row.partner_name?.slice(0, 1)?.toUpperCase() || 'U'}</span><span className="school-chat-list-copy"><b>{row.partner_name}</b><small>{row.last_message || row.partner_role}</small></span><span className="school-chat-list-meta">{row.unread_count > 0 && <i>{row.unread_count}</i>}<small>{timeLabel(row.last_message_at)}</small></span>
+            <span className="school-chat-avatar">{row.kind === 'group' ? <UsersRound size={17}/> : row.partner_name?.slice(0, 1)?.toUpperCase() || 'U'}</span><span className="school-chat-list-copy"><b>{row.partner_name}</b><small>{row.last_message || (row.kind === 'group' ? `${row.member_count} members` : row.partner_role)}</small></span><span className="school-chat-list-meta">{row.unread_count > 0 && <i>{row.unread_count}</i>}<small>{timeLabel(row.last_message_at)}</small></span>
           </button>)}
           {!chats.length && <div className="school-chat-empty">No chats yet. Choose <b>School contacts</b> to message someone.</div>}
+        </> : pane === 'group' ? <>
+          <form className="school-chat-group-form" onSubmit={createGroup}>
+            <label>Group name<input value={groupTitle} maxLength={100} onChange={event => setGroupTitle(event.target.value)} placeholder="e.g. Class 8A parents" required/></label>
+            <p>Select at least one other active school member. You’ll be the group owner.</p>
+            <button type="submit" disabled={busy || !groupTitle.trim() || !groupSelection.length}>{busy ? 'Creating…' : `Create group (${groupSelection.length + 1})`}</button>
+          </form>
+          {contacts.map(contact => <label key={contact.id} className="school-chat-group-choice"><input type="checkbox" checked={groupSelection.includes(contact.id)} onChange={event => setGroupSelection(current => event.target.checked ? [...current, contact.id] : current.filter(id => id !== contact.id))}/><span className="school-chat-avatar">{contact.name?.slice(0, 1)?.toUpperCase() || 'U'}</span><span className="school-chat-list-copy"><b>{contact.name}</b><small>{contact.role}</small></span></label>)}
+          {!contacts.length && <div className="school-chat-empty">No active school contacts match this search.</div>}
         </> : <>
           {contacts.map(contact => <button type="button" key={contact.id} className="school-chat-list-item" onClick={() => startChat(contact)}>
             <span className="school-chat-avatar">{contact.name?.slice(0, 1)?.toUpperCase() || 'U'}</span><span className="school-chat-list-copy"><b>{contact.name}</b><small>{contact.role}</small></span><MessageCircle size={16}/>
@@ -166,7 +243,7 @@ export default function SchoolChat({ user, initialConversationId }) {
     </aside>
     <div className="school-chat-main">
       {active ? <>
-        <header className="school-chat-header"><button className="school-chat-back" type="button" onClick={() => { setSelected(null); setNewContact(null); setConversation(null); setMessages([]); setPane('chats') }} aria-label="Back to chat list"><ChevronLeft size={19}/></button><span className="school-chat-avatar">{active.partner_name?.slice(0, 1)?.toUpperCase() || 'U'}</span><div><b>{active.partner_name}</b><small>{active.partner_role} · Same school</small></div></header>
+        <header className="school-chat-header"><button className="school-chat-back" type="button" onClick={() => { setSelected(null); setNewContact(null); setConversation(null); setMessages([]); setPane('chats') }} aria-label="Back to chat list"><ChevronLeft size={19}/></button><span className="school-chat-avatar">{active.kind === 'group' ? <UsersRound size={17}/> : active.partner_name?.slice(0, 1)?.toUpperCase() || 'U'}</span><div><b>{active.partner_name}</b><small>{active.kind === 'group' ? `${active.member_count || active.members?.length || ''} members · Same school` : `${active.partner_role} · Same school`}</small></div>{active.kind === 'group' && active.member_role === 'owner' && <button className="school-chat-manage" type="button" onClick={showGroupMembers}>Members</button>}</header>
         {error && <p className="school-chat-error" role="alert">{error}</p>}
         <div className="school-chat-messages" ref={messageList} aria-live="polite">
           {!messages.length && <div className="school-chat-first-message">Start a conversation with {active.partner_name}.</div>}
@@ -175,5 +252,6 @@ export default function SchoolChat({ user, initialConversationId }) {
         <form className="school-chat-compose" onSubmit={send}><textarea aria-label="Write a message" placeholder="Write a message…" value={draft} maxLength={2000} rows={2} disabled={busy} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form.requestSubmit() } }}/><button type="submit" aria-label="Send message" disabled={busy || !draft.trim()}><Send size={17}/></button></form>
       </> : <div className="school-chat-welcome"><span><MessageCircle size={27}/></span><h3>Chat with your school</h3><p>Start a private conversation with any active member of your school.</p><button type="button" onClick={() => { setPane('contacts'); setSearch('') }}>Browse school contacts</button></div>}
     </div>
+    {memberDialog && <div className="school-chat-dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setMemberDialog(false) }}><section className="school-chat-dialog" role="dialog" aria-modal="true" aria-labelledby="school-chat-members-title"><header><h3 id="school-chat-members-title">Manage group members</h3><button type="button" onClick={() => setMemberDialog(false)} aria-label="Close members dialog">×</button></header><p>Only the group owner can change membership.</p><div className="school-chat-member-list">{groupMembers.map(member => <div key={member.id}><span><b>{member.name}</b><small>{member.role} · {member.member_role}</small></span>{member.member_role !== 'owner' && <button type="button" disabled={busy} onClick={() => removeGroupMember(member.id)}>Remove</button>}</div>)}</div><h4>Add active school members</h4><div className="school-chat-member-options">{groupContacts.filter(person => !groupMembers.some(member => member.id === person.id)).map(person => <label key={person.id}><input type="checkbox" checked={memberSelection.includes(person.id)} onChange={event => setMemberSelection(current => event.target.checked ? [...current, person.id] : current.filter(id => id !== person.id))}/>{person.name} <small>{person.role}</small></label>)}</div><button className="school-chat-add-members" type="button" disabled={busy || !memberSelection.length} onClick={addGroupMembers}>{busy ? 'Saving…' : 'Add selected members'}</button></section></div>}
   </section>
 }

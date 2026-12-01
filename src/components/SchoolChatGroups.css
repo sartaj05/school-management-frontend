@@ -1,0 +1,26 @@
+.school-chat-head-actions{display:flex;gap:6px}
+.school-chat-head-actions>button{display:grid;width:35px;height:35px;place-items:center;border:1px solid #e2e1f0;border-radius:10px;background:#fff;color:#5144cf;cursor:pointer}
+.school-chat-group-form{display:grid;gap:9px;padding:12px;border-bottom:1px solid #e8e9f1;background:#f7f6ff}
+.school-chat-group-form label{display:grid;gap:5px;color:#5b5874;font-size:10px;font-weight:700}
+.school-chat-group-form input{min-width:0;padding:9px;border:1px solid #deddec;border-radius:8px;font:inherit}
+.school-chat-group-form p{margin:0;color:#77768b;font-size:9px;line-height:1.5}
+.school-chat-group-form button,.school-chat-add-members{padding:9px 12px;border:0;border-radius:9px;background:#5548d4;color:white;font:inherit;font-size:10px;font-weight:700;cursor:pointer}
+.school-chat-group-form button:disabled,.school-chat-add-members:disabled{background:#ceccdc;cursor:not-allowed}
+.school-chat-group-choice{display:flex;align-items:center;gap:9px;padding:10px;border-bottom:1px solid #eeedf4;cursor:pointer}
+.school-chat-group-choice input,.school-chat-member-options input{accent-color:#5548d4}
+.school-chat-manage{margin-left:auto;padding:8px 10px;border:1px solid #dfddec;border-radius:8px;background:#fff;color:#5145ce;font-size:10px;font-weight:700;cursor:pointer}
+.school-chat-dialog-backdrop{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;padding:16px;background:rgb(20 20 40 / 45%)}
+.school-chat-dialog{width:min(100%,480px);max-height:min(82dvh,680px);overflow:auto;padding:18px;border:1px solid #e4e2ee;border-radius:16px;background:#fff;box-shadow:0 20px 60px rgb(20 20 40 / 24%)}
+.school-chat-dialog>header{display:flex;align-items:center;justify-content:space-between}
+.school-chat-dialog>header h3{margin:0;font-size:16px}
+.school-chat-dialog>header button{width:32px;height:32px;border:0;border-radius:8px;background:#f2f1f8;font-size:20px;cursor:pointer}
+.school-chat-dialog>p{color:#77768b;font-size:11px}
+.school-chat-member-list{display:grid;gap:6px;max-height:180px;overflow:auto}
+.school-chat-member-list>div{display:flex;align-items:center;justify-content:space-between;padding:8px;border-radius:9px;background:#f8f7fc}
+.school-chat-member-list span{display:grid;gap:3px;font-size:11px}
+.school-chat-member-list small,.school-chat-member-options small{color:#77768b;font-size:9px}
+.school-chat-member-list button{padding:6px 8px;border:1px solid #f0caca;border-radius:7px;background:#fff;color:#a22b2b;font-size:9px;cursor:pointer}
+.school-chat-dialog h4{margin:15px 0 8px;font-size:12px}
+.school-chat-member-options{display:grid;gap:7px;max-height:160px;overflow:auto;margin-bottom:12px}
+.school-chat-member-options label{display:flex;align-items:center;gap:6px;font-size:10px}
+.school-chat-add-members{width:100%}

@@ -89,6 +89,7 @@ jobs:
           e2e/online_exams.spec.js
           e2e/pickup_passes.spec.js
           e2e/family_service_requests.spec.js
+          e2e/school_chat_groups.spec.js
           e2e/timetable_builder.spec.js
           e2e/school_timetable_planner.spec.js
       - uses: actions/upload-artifact@v4
