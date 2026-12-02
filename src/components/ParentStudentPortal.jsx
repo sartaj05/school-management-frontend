@@ -65,6 +65,17 @@ export default function ParentStudentPortal({ user, initialTab = 'overview', ini
     return () => { active = false }
   }, [tab, studentId, revision, agendaFrom, agendaTo])
 
+  useEffect(() => {
+    if (tab !== 'notifications') return undefined
+    const refreshInbox = () => setRevision(value => value + 1)
+    window.addEventListener('eduflow:notification-changed', refreshInbox)
+    const fallback = setInterval(refreshInbox, 60000)
+    return () => {
+      window.removeEventListener('eduflow:notification-changed', refreshInbox)
+      clearInterval(fallback)
+    }
+  }, [tab])
+
   if (loading && !me) return <div className="loading-grid"><i/><i/><i/></div>
   if (error && !me) return <section className="empty-state"><UserRound/><h3>Portal access is not ready</h3><p>{error}</p></section>
   if (!studentId) return <section className="empty-state"><UserRound/><h3>{error ? 'Unable to open this student' : 'No student is linked'}</h3><p>{error || 'Ask your School Admin to link your account to an active Parent or Student profile.'}</p></section>
