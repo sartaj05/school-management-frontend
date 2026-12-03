@@ -259,6 +259,7 @@ export const schoolApi = {
   downloadSubscriptionReceipt: paymentId => downloadApi(`/school/subscription/billing/payments/${paymentId}/receipt`, `subscription-receipt-${paymentId}.pdf`),
   updateSchool: (schoolId, values) => api(`/school/${schoolId}`, { method: 'PUT', body: values instanceof FormData ? values : JSON.stringify(values) }),
   updateSchoolStatus: (schoolId, status) => api(`/school/${schoolId}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  exportSchoolData: () => downloadApi('/school/data-export', 'school-data-export.zip'),
   createSchool: (values) => api('/school/setup', { method: 'POST', body: toFormData(values), validateResponse: creationResponse }),
   branches: (filters = {}) => api('/branches?' + new URLSearchParams(filters)),
   createBranch: (values) => api('/branches', { method: 'POST', body: JSON.stringify(values) }),

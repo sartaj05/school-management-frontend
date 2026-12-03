@@ -49,6 +49,13 @@ export default function OnboardingCenter({ dashboard, onNavigate }) {
     try { const result = await schoolApi.onboardingImport(entity, file, mapping); setMessage(result.message); setPreview(null); setFile(null); setMapping({}) } catch (requestError) { setError(requestError.message) } finally { setBusy(false) }
   }
 
+  async function exportData() {
+    setBusy(true); setError(''); setMessage('')
+    try { await schoolApi.exportSchoolData(); setMessage('School data archive downloaded. The export was recorded in the audit log.') }
+    catch (requestError) { setError(requestError.message || 'Could not export school data.') }
+    finally { setBusy(false) }
+  }
+
   const selected = entities.find(item => item.value === entity)
   const errors = preview?.errors || []
   const stats = readinessStats
@@ -63,6 +70,7 @@ export default function OnboardingCenter({ dashboard, onNavigate }) {
   return <section className="onboarding-center">
     <section className="data-panel onboarding-hero"><div><span>School setup</span><h2>Bring your school online faster.</h2><p>Download a template, fill it in Excel or Google Sheets, preview every row, then import clean records safely.</p></div><FileSpreadsheet /></section>
     <section className="data-panel onboarding-checklist"><div className="panel-title"><div><span>Launch checklist</span><h2>Get your workspace ready</h2></div><b>{completedSteps} of {setupSteps.length} complete</b></div><div className="onboarding-checklist-grid">{setupSteps.map((step, index) => <article key={step.page} className={step.complete ? 'complete' : ''}><span>{step.complete ? <CheckCircle2 size={18}/> : index + 1}</span><div><strong>{step.label}</strong><small>{step.complete ? 'Ready' : 'Next setup step'}</small></div>{!step.complete && <button className="button button-ghost button-small" type="button" onClick={() => onNavigate?.(step.page)}>Open</button>}</article>)}</div></section>
+    <section className="data-panel onboarding-export"><div><span>Data portability</span><h2>Export core school records</h2><p>Download an audited ZIP archive of student, parent, teacher, class, subject, attendance, and relationship CSV files.</p></div><button className="button button-small button-ghost" type="button" onClick={exportData} disabled={busy}><Download size={16}/>{busy ? 'Preparing export...' : 'Download school data'}</button></section>
     <section className="data-panel onboarding-card"><div className="panel-title"><div><span>Bulk data import</span><h2>Import school records</h2></div><b>Up to 1,000 rows</b></div>
       <div className="onboarding-body">
         <div className="onboarding-type-grid">{entities.map(item => <button type="button" key={item.value} className={entity === item.value ? 'selected' : ''} onClick={() => chooseEntity(item.value)}><FileSpreadsheet /><strong>{item.label}</strong><small>{item.hint}</small></button>)}</div>
