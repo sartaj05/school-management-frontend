@@ -6,9 +6,9 @@ export const ROLE_PAGE_ACCESS = {
   Teacher: ['overview', 'academics', 'academicYears', 'analytics', 'calendar', 'meetings', 'messages', 'reports', 'smartClassroom', 'documents', 'exams', 'studentSupport', 'assignments', 'library', 'timetable', 'subjects', 'students', 'classes', 'attendance', 'attendanceReports', 'notifications', 'settings', 'leave', 'feeCollection'],
   Parent: ['overview', 'portal', 'calendar', 'meetings', 'messages', 'documents', 'notifications', 'settings'],
   Student: ['overview', 'portal', 'calendar', 'messages', 'documents', 'notifications', 'leave', 'settings'],
-  'Accounts Staff': ['overview', 'reports', 'scheduledReports', 'fees', 'finance', 'scholarships', 'expenses', 'settings'],
-  'Hostel Staff': ['overview', 'hostel', 'settings'],
-  Driver: ['overview', 'transport', 'settings'],
+  'Accounts Staff': ['overview', 'reports', 'scheduledReports', 'fees', 'finance', 'scholarships', 'expenses', 'notifications', 'settings'],
+  'Hostel Staff': ['overview', 'hostel', 'notifications', 'settings'],
+  Driver: ['overview', 'transport', 'notifications', 'settings'],
 }
 
 for (const [role, pages] of Object.entries({
