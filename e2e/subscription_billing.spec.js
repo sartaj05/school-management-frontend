@@ -65,3 +65,75 @@ test('expired school admin can open billing and complete a renewal', async ({ pa
     } },
   ])
 })
+
+test('cancelled checkout leaves the expired account available for retry', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('school_access_token', 'expired-admin-test-token')
+    sessionStorage.setItem('school_session_id', 'expired-admin-test-session')
+  })
+  let verificationCalls = 0
+  await page.route('**/api/v1/school/subscription/billing', route => route.fulfill({ json: {
+    success: true,
+    subscription: { plan: 'standard', status: 'expired', effective_status: 'expired' },
+    pricing_available: true,
+    plans: [{ key: 'standard', name: 'Standard', price_per_month_inr: 1000 }],
+    payments: [],
+  } }))
+  await page.route('**/api/v1/school/subscription/billing/orders', route => route.fulfill({ json: {
+    success: true, key_id: 'test-key', order_id: 'order_cancelled', amount: 1200000, currency: 'INR',
+  } }))
+  await page.route('**/api/v1/school/subscription/billing/verify', route => {
+    verificationCalls += 1
+    return route.fulfill({ json: { success: true } })
+  })
+  await page.route('https://checkout.razorpay.com/v1/checkout.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `window.Razorpay = class {
+      constructor(options) { this.options = options }
+      on() {}
+      open() { this.options.modal.ondismiss() }
+    }`,
+  }))
+
+  await page.goto('/e2e/subscription_billing_harness.html')
+  const renew = page.getByRole('button', { name: /Renew subscription/ })
+  await expect(renew).toBeEnabled()
+  await renew.click()
+  await expect(renew).toBeEnabled()
+  expect(verificationCalls).toBe(0)
+})
+
+test('failed checkout shows provider error without verifying payment', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('school_access_token', 'expired-admin-test-token')
+    sessionStorage.setItem('school_session_id', 'expired-admin-test-session')
+  })
+  let verificationCalls = 0
+  await page.route('**/api/v1/school/subscription/billing', route => route.fulfill({ json: {
+    success: true,
+    subscription: { plan: 'standard', status: 'expired', effective_status: 'expired' },
+    pricing_available: true,
+    plans: [{ key: 'standard', name: 'Standard', price_per_month_inr: 1000 }],
+    payments: [],
+  } }))
+  await page.route('**/api/v1/school/subscription/billing/orders', route => route.fulfill({ json: {
+    success: true, key_id: 'test-key', order_id: 'order_failed', amount: 1200000, currency: 'INR',
+  } }))
+  await page.route('**/api/v1/school/subscription/billing/verify', route => {
+    verificationCalls += 1
+    return route.fulfill({ json: { success: true } })
+  })
+  await page.route('https://checkout.razorpay.com/v1/checkout.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `window.Razorpay = class {
+      constructor(options) { this.options = options }
+      on(event, callback) { if (event === 'payment.failed') this.failed = callback }
+      open() { this.failed({ error: { description: 'Card declined' } }) }
+    }`,
+  }))
+
+  await page.goto('/e2e/subscription_billing_harness.html')
+  await page.getByRole('button', { name: /Renew subscription/ }).click()
+  await expect(page.getByRole('alert')).toContainText('Card declined')
+  expect(verificationCalls).toBe(0)
+})
