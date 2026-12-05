@@ -182,3 +182,37 @@ test('temporary verification failure leaves the payment visible for reconciliati
   await expect(page.getByRole('alert')).toContainText('Payment verification is temporarily unavailable.')
   await expect(page.getByText('A payment is awaiting confirmation.')).toBeVisible()
 })
+
+test('paid subscription receipt downloads from payment history', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('school_access_token', 'school-admin-test-token')
+    sessionStorage.setItem('school_session_id', 'school-admin-test-session')
+  })
+  let receiptRequested = false
+  await page.route('**/api/v1/school/subscription/billing', route => route.fulfill({ json: {
+    success: true,
+    subscription: { plan: 'standard', status: 'active', effective_status: 'active' },
+    pricing_available: true,
+    plans: [{ key: 'standard', name: 'Standard', price_per_month_inr: 1000 }],
+    payments: [{
+      id: 7, plan: 'standard', period_months: 12, amount_inr: '12000',
+      status: 'paid', created_at: '2026-12-06T00:00:00Z', access_ends_at: '2027-12-06T00:00:00Z',
+    }],
+  } }))
+  await page.route('**/api/v1/school/subscription/billing/payments/7/receipt', route => {
+    receiptRequested = true
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/pdf',
+      headers: { 'content-disposition': 'attachment; filename="subscription-receipt-7.pdf"' },
+      body: '%PDF-1.4 test receipt',
+    })
+  })
+
+  await page.goto('/e2e/subscription_billing_harness.html')
+  const downloadEvent = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download' }).click()
+  const download = await downloadEvent
+  expect(receiptRequested).toBe(true)
+  expect(download.suggestedFilename()).toBe('subscription-receipt-7.pdf')
+})
