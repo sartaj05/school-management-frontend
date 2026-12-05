@@ -26,6 +26,7 @@ const paymentStatus = item => {
 
 export default function SubscriptionBilling() {
   const [billing, setBilling] = useState(null)
+  const [asOf, setAsOf] = useState(null)
   const [plan, setPlan] = useState('standard')
   const [months, setMonths] = useState(12)
   const [loading, setLoading] = useState(true)
@@ -39,6 +40,7 @@ export default function SubscriptionBilling() {
     try {
       const result = await schoolApi.subscriptionBilling()
       setBilling(result)
+      setAsOf(Date.now())
       const configuredPlans = result.plans || []
       const currentPlan = result.subscription?.plan
       setPlan(configuredPlans.some(item => item.key === currentPlan) ? currentPlan : configuredPlans[0]?.key || 'standard')
@@ -93,7 +95,7 @@ export default function SubscriptionBilling() {
   const selectedPlan = billing?.plans?.find(item => item.key === plan)
   const trialing = (subscription.effective_status || subscription.status) === 'trialing'
   const trialEnd = subscription.trial_ends_at ? new Date(subscription.trial_ends_at) : null
-  const trialDaysLeft = trialEnd && !Number.isNaN(trialEnd.getTime()) ? Math.max(0, Math.ceil((trialEnd.getTime() - Date.now()) / 86400000)) : null
+  const trialDaysLeft = trialEnd && asOf !== null && !Number.isNaN(trialEnd.getTime()) ? Math.max(0, Math.ceil((trialEnd.getTime() - asOf) / 86400000)) : null
   return <section className="data-panel subscription-billing">
     <div className="panel-title"><div><span>School account</span><h2>Subscription and billing</h2></div><CreditCard/></div>
     {error && <div className="form-error" role="alert">{error}</div>}
