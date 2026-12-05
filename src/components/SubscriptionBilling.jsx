@@ -73,7 +73,11 @@ export default function SubscriptionBilling() {
             })
             setNotice(verified.message || 'Subscription renewed.')
             await load()
-          } catch (failure) { setError(failure.message || 'Payment verification failed.') }
+          } catch (failure) {
+            const message = failure.message || 'Payment verification failed.'
+            await load()
+            setError(message)
+          }
           finally { setBusy(false) }
         },
         modal: { ondismiss: () => setBusy(false) },

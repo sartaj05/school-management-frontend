@@ -137,3 +137,48 @@ test('failed checkout shows provider error without verifying payment', async ({ 
   await expect(page.getByRole('alert')).toContainText('Card declined')
   expect(verificationCalls).toBe(0)
 })
+
+test('temporary verification failure leaves the payment visible for reconciliation', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('school_access_token', 'expired-admin-test-token')
+    sessionStorage.setItem('school_session_id', 'expired-admin-test-session')
+  })
+  let billingReads = 0
+  await page.route('**/api/v1/school/subscription/billing', route => {
+    billingReads += 1
+    return route.fulfill({ json: {
+      success: true,
+      subscription: { plan: 'standard', status: 'expired', effective_status: 'expired' },
+      pricing_available: true,
+      plans: [{ key: 'standard', name: 'Standard', price_per_month_inr: 1000 }],
+      payments: billingReads > 1 ? [{
+        id: 8, plan: 'standard', period_months: 12, amount_inr: '12000',
+        status: 'created', created_at: '2026-12-06T00:00:00Z',
+      }] : [],
+    } })
+  })
+  await page.route('**/api/v1/school/subscription/billing/orders', route => route.fulfill({ json: {
+    success: true, key_id: 'test-key', order_id: 'order_pending', amount: 1200000, currency: 'INR',
+  } }))
+  await page.route('**/api/v1/school/subscription/billing/verify', route => route.fulfill({
+    status: 503,
+    json: { success: false, message: 'Payment verification is temporarily unavailable.' },
+  }))
+  await page.route('https://checkout.razorpay.com/v1/checkout.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `window.Razorpay = class {
+      constructor(options) { this.options = options }
+      on() {}
+      open() { void this.options.handler({
+        razorpay_order_id: this.options.order_id,
+        razorpay_payment_id: 'pay_pending',
+        razorpay_signature: 'test-signature',
+      }) }
+    }`,
+  }))
+
+  await page.goto('/e2e/subscription_billing_harness.html')
+  await page.getByRole('button', { name: /Renew subscription/ }).click()
+  await expect(page.getByRole('alert')).toContainText('Payment verification is temporarily unavailable.')
+  await expect(page.getByText('A payment is awaiting confirmation.')).toBeVisible()
+})
