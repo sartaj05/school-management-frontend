@@ -30,9 +30,9 @@ export default function PlatformAlerts({ onNavigate }) {
   }, [status])
 
   useEffect(() => {
-    load('all')
+    const initialLoad = window.setTimeout(() => { void load('all') }, 0)
     const timer = setInterval(() => { if (!document.hidden) load() }, 60000)
-    return () => clearInterval(timer)
+    return () => { window.clearTimeout(initialLoad); clearInterval(timer) }
   }, [load])
 
   async function markRead(id) {
