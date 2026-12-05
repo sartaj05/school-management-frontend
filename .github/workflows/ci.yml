@@ -85,6 +85,7 @@ jobs:
           npx playwright test
           e2e/release_smoke.spec.js
           e2e/subscription.spec.js
+          e2e/subscription_billing.spec.js
           e2e/bank_pagination.spec.js
           e2e/online_exams.spec.js
           e2e/pickup_passes.spec.js
