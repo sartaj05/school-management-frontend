@@ -1,0 +1,67 @@
+import { test, expect } from '@playwright/test'
+
+test('expired school admin can open billing and complete a renewal', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('school_access_token', 'expired-admin-test-token')
+    sessionStorage.setItem('school_session_id', 'expired-admin-test-session')
+  })
+
+  let billingReads = 0
+  const calls = []
+  await page.route('**/api/v1/school/subscription/billing', route => {
+    billingReads += 1
+    return route.fulfill({ json: {
+      success: true,
+      school: { name: 'Test School', domain: 'test-school' },
+      subscription: {
+        plan: 'standard', effective_plan: 'standard',
+        status: billingReads === 1 ? 'expired' : 'active',
+        effective_status: billingReads === 1 ? 'expired' : 'active',
+        plan_ends_at: '2026-12-01T00:00:00Z',
+      },
+      pricing_available: true,
+      plans: [{ key: 'standard', name: 'Standard', price_per_month_inr: 1000 }],
+      payments: billingReads === 1 ? [] : [{
+        id: 7, plan: 'standard', period_months: 12, amount_inr: '12000',
+        status: 'paid', created_at: '2026-12-06T00:00:00Z',
+        access_ends_at: '2027-12-06T00:00:00Z',
+      }],
+    } })
+  })
+  await page.route('**/api/v1/school/subscription/billing/orders', route => {
+    calls.push({ path: 'order', body: route.request().postDataJSON() })
+    return route.fulfill({ json: {
+      success: true, provider: 'razorpay', key_id: 'test-key',
+      order_id: 'order_test_7', amount: 1200000, currency: 'INR',
+    } })
+  })
+  await page.route('**/api/v1/school/subscription/billing/verify', route => {
+    calls.push({ path: 'verify', body: route.request().postDataJSON() })
+    return route.fulfill({ json: { success: true, message: 'Subscription renewed successfully.' } })
+  })
+  await page.route('https://checkout.razorpay.com/v1/checkout.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `window.Razorpay = class {
+      constructor(options) { this.options = options }
+      on() {}
+      open() { void this.options.handler({
+        razorpay_order_id: this.options.order_id,
+        razorpay_payment_id: 'pay_test_7',
+        razorpay_signature: 'test-signature',
+      }) }
+    }`,
+  }))
+
+  await page.goto('/e2e/subscription_billing_harness.html')
+  await expect(page.getByRole('heading', { name: 'Subscription and billing' })).toBeVisible()
+  await expect(page.getByText('expired', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: /Renew subscription/ }).click()
+  await expect(page.getByRole('status')).toContainText('Subscription renewed successfully.')
+  await expect(page.getByText('Paid', { exact: true })).toBeVisible()
+  expect(calls).toEqual([
+    { path: 'order', body: { plan: 'standard', period_months: 12 } },
+    { path: 'verify', body: {
+      order_id: 'order_test_7', payment_id: 'pay_test_7', signature: 'test-signature',
+    } },
+  ])
+})
