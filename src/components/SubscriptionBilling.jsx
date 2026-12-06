@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CreditCard, Download, RefreshCw } from 'lucide-react'
 import { schoolApi } from '../lib/api'
 import './SubscriptionBilling.css'
@@ -33,6 +33,7 @@ export default function SubscriptionBilling() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const orderAttempt = useRef(null)
 
   const load = useCallback(async () => {
     await Promise.resolve()
@@ -55,7 +56,12 @@ export default function SubscriptionBilling() {
   async function renew() {
     setBusy(true); setError(''); setNotice('')
     try {
-      const order = await schoolApi.createSubscriptionOrder(plan, Number(months))
+      const periodMonths = Number(months)
+      if (!orderAttempt.current || orderAttempt.current.plan !== plan || orderAttempt.current.months !== periodMonths) {
+        orderAttempt.current = { key: crypto.randomUUID(), plan, months: periodMonths }
+      }
+      const order = await schoolApi.createSubscriptionOrder(plan, periodMonths, orderAttempt.current.key)
+      orderAttempt.current = null
       await loadRazorpay()
       const checkout = new window.Razorpay({
         key: order.key_id,
