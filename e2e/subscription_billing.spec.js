@@ -103,6 +103,53 @@ test('cancelled checkout leaves the expired account available for retry', async 
   expect(verificationCalls).toBe(0)
 })
 
+test('network retry reuses the idempotency key for the pending order request', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('school_access_token', 'expired-admin-test-token')
+    sessionStorage.setItem('school_session_id', 'expired-admin-test-session')
+  })
+  const orderKeys = []
+  let orderAttempts = 0
+  await page.route('**/api/v1/school/subscription/billing', route => route.fulfill({ json: {
+    success: true,
+    subscription: { plan: 'standard', status: 'expired', effective_status: 'expired' },
+    pricing_available: true,
+    plans: [{ key: 'standard', name: 'Standard', price_per_month_inr: 1000 }],
+    payments: [],
+  } }))
+  await page.route('**/api/v1/school/subscription/billing/orders', route => {
+    orderAttempts += 1
+    orderKeys.push(route.request().headers()['idempotency-key'])
+    if (orderAttempts === 1) return route.fulfill({ status: 503, json: { success: false, message: 'Temporary network failure.' } })
+    return route.fulfill({ json: {
+      success: true, key_id: 'test-key', order_id: 'order_retry', amount: 1200000, currency: 'INR',
+    } })
+  })
+  await page.route('**/api/v1/school/subscription/billing/verify', route => route.fulfill({ json: { success: true } }))
+  await page.route('https://checkout.razorpay.com/v1/checkout.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `window.Razorpay = class {
+      constructor(options) { this.options = options }
+      on() {}
+      open() { void this.options.handler({
+        razorpay_order_id: this.options.order_id,
+        razorpay_payment_id: 'pay_retry',
+        razorpay_signature: 'test-signature',
+      }) }
+    }`,
+  }))
+
+  await page.goto('/e2e/subscription_billing_harness.html')
+  const renew = page.getByRole('button', { name: /Renew subscription/ })
+  await renew.click()
+  await expect(page.getByRole('alert')).toContainText('Temporary network failure.')
+  await renew.click()
+  await expect(page.getByText('Subscription renewed successfully.')).toBeVisible()
+  expect(orderKeys).toHaveLength(2)
+  expect(orderKeys[0]).toBeTruthy()
+  expect(orderKeys[1]).toBe(orderKeys[0])
+})
+
 test('failed checkout shows provider error without verifying payment', async ({ page }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem('school_access_token', 'expired-admin-test-token')
