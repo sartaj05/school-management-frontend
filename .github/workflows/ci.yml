@@ -19,6 +19,32 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  billing-ui-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start web app
+        run: |
+          npm run dev -- --host 127.0.0.1 > vite-billing.log 2>&1 &
+          curl --retry 30 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:5173
+      - name: Exercise mocked subscription billing workflows
+        run: npx playwright test e2e/subscription_billing.spec.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: billing-ui-smoke-results
+          path: |
+            playwright-report/
+            test-results/
+            vite-billing.log
+
   browser-api-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 20
