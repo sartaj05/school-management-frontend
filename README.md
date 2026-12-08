@@ -26,6 +26,16 @@ Open `http://localhost:5173`. Vite proxies `/api` to
 `http://127.0.0.1:5000`. For another API server, copy `.env.example` to
 `.env.local` and set `VITE_API_BASE_URL` to a URL ending in `/api/v1`.
 
+## Render preview deployment
+
+The frontend Blueprint in `render.yaml` requires `VITE_API_BASE_URL` to be set
+when the Static Site is created. Use the actual deployed Flask service URL with
+`/api/v1` appended; do not infer it from the service name. Then add the exact
+React site origin to Flask `CORS_ORIGINS` and redeploy the API. Confirm health,
+login, and a school workflow on the deployed site before using it for a guided
+demo. See the Flask repository's `DEPLOYMENT_GUIDE.md` for database, storage,
+backup, and worker limitations of the preview setup.
+
 ## Verify changes
 
 ```powershell

@@ -3,13 +3,19 @@ import assert from 'node:assert/strict'
 import { CORE_RELEASE_ROLES, coreRolePageMatrix, localRolePages, ROLE_PAGE_ACCESS } from '../src/lib/roleAccess.js'
 
 const CORE_ROLE_EXPECTATIONS = {
-  super_admin: ['overview', 'publicWebsite', 'schools', 'branches', 'users', 'maintenance'],
+  super_admin: ['overview', 'publicWebsite', 'schools', 'branches', 'users', 'maintenance', 'subscriptionPayments', 'demoRequests', 'platformAlerts'],
   'School Admin': ['overview', 'onboarding', 'reports', 'scheduledReports', 'people', 'academics', 'academicYears', 'analytics', 'calendar', 'meetings', 'messages', 'hostel', 'audit', 'admissions', 'inventory', 'staffHr', 'payroll', 'scholarships', 'expenses', 'finance', 'transport', 'leave', 'smartClassroom', 'documents', 'exams', 'studentSupport', 'fees', 'assignments', 'library', 'teacherAssignments', 'timetable', 'subjects', 'students', 'teachers', 'parents', 'classes', 'attendance', 'attendanceReports', 'portalLinks', 'notifications', 'users', 'settings'],
   Teacher: ['overview', 'academics', 'academicYears', 'analytics', 'calendar', 'meetings', 'messages', 'reports', 'smartClassroom', 'documents', 'exams', 'studentSupport', 'assignments', 'library', 'timetable', 'subjects', 'students', 'classes', 'attendance', 'attendanceReports', 'notifications', 'settings', 'leave', 'feeCollection'],
-  'Accounts Staff': ['overview', 'reports', 'scheduledReports', 'fees', 'finance', 'scholarships', 'expenses', 'settings'],
+  'Accounts Staff': ['overview', 'reports', 'scheduledReports', 'fees', 'finance', 'scholarships', 'expenses', 'notifications', 'settings'],
   Parent: ['overview', 'portal', 'calendar', 'meetings', 'messages', 'documents', 'notifications', 'settings'],
   Student: ['overview', 'portal', 'calendar', 'messages', 'documents', 'notifications', 'leave', 'settings'],
 }
+
+CORE_ROLE_EXPECTATIONS['School Admin'].push('onlineExams', 'pickup', 'serviceRequests')
+CORE_ROLE_EXPECTATIONS.Teacher.push('onlineExams', 'serviceRequests')
+CORE_ROLE_EXPECTATIONS.Student.push('onlineExams')
+CORE_ROLE_EXPECTATIONS.Parent.push('pickup', 'serviceRequests')
+CORE_ROLE_EXPECTATIONS['Accounts Staff'].push('serviceRequests')
 
 test('core release matrix contains the complete six-role contract', () => {
   assert.deepEqual(new Set(CORE_RELEASE_ROLES), new Set(Object.keys(CORE_ROLE_EXPECTATIONS)))
@@ -49,7 +55,7 @@ test('school admin can navigate the tenant user directory', () => {
 
 test('super admin navigation is limited to platform administration', () => {
   assert.deepEqual(new Set(localRolePages('super_admin')), new Set([
-    'overview', 'publicWebsite', 'schools', 'branches', 'users', 'maintenance',
+    'overview', 'publicWebsite', 'schools', 'branches', 'users', 'maintenance', 'subscriptionPayments', 'demoRequests', 'platformAlerts',
   ]))
 })
 

@@ -1,5 +1,14 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 
+export function schoolChatRealtimeUrl() {
+  const url = new URL(API_BASE, window.location.origin)
+  url.pathname = `${url.pathname.replace(/\/$/, '')}/messages/realtime`
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+  url.search = ''
+  url.hash = ''
+  return url.toString()
+}
+
 export function schoolLogoUrl(logoPath) {
   if (!logoPath) return ''
   const normalized = logoPath.replaceAll('\\', '/')
@@ -49,17 +58,32 @@ async function authenticatedFetch(path, options = {}) {
     if (currentScope !== accountScope) throw new ApiError('School account changed. Reopen this draft.', 409)
   }
   const isForm = fetchOptions.body instanceof FormData
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...fetchOptions,
-    headers: {
-      ...(!isForm && fetchOptions.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...fetchOptions.headers,
-    },
-  })
+  let response
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...fetchOptions,
+      headers: {
+        ...(!isForm && fetchOptions.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...fetchOptions.headers,
+      },
+    })
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error
+    throw new ApiError(
+      'The school API could not be reached. Check the deployed API URL, Flask health, and CORS settings.',
+      503,
+      { code: 'api_unreachable' },
+    )
+  }
   requireSession(sessionGuard)
   const refreshToken = sessionStorage.getItem('school_refresh_token')
   if (response.status === 401 && retry && refreshToken && path !== '/auth/refresh') {
+    // A concurrent request may already have refreshed this same session while
+    // this response was in flight. Retry once with its current credentials.
+    if (token !== sessionStorage.getItem('school_access_token')) {
+      return authenticatedFetch(path, { ...fetchOptions, accountScope, sessionGuard, retry: false })
+    }
     try {
       if (!refreshPromise || refreshPromise.generation !== sessionGuard) {
         const flight = { generation: sessionGuard }
@@ -71,29 +95,66 @@ async function authenticatedFetch(path, options = {}) {
       await refreshPromise.promise
       requireSession(sessionGuard)
       return authenticatedFetch(path, { ...fetchOptions, accountScope, sessionGuard, retry: false })
-    } catch {
+    } catch (error) {
       requireSession(sessionGuard)
       if (sessionStorage.getItem('school_refresh_token') !== refreshToken) throw new ApiError('School account changed. Reopen this draft.', 409)
+      const temporary = !error.status || [408, 425, 429].includes(error.status) || (error.status >= 500 && error.data?.code !== 'invalid_response')
+      if (temporary) {
+        throw new ApiError('Session refresh is temporarily unavailable. Please retry when the connection is restored.', error.status || 503, { code: 'refresh_unavailable' })
+      }
       sessionStorage.removeItem('school_access_token')
       sessionStorage.removeItem('school_refresh_token')
       sessionStorage.removeItem('school_session')
+      sessionStorage.removeItem('school_session_id')
       window.dispatchEvent(new Event('school-session-expired'))
+      throw error
     }
   }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}))
     requireSession(sessionGuard)
+    const isLogin = path === '/auth/login' || path === '/super-admin/login'
+    const sentToken = fetchOptions.headers?.Authorization || (token ? `Bearer ${token}` : null)
+    if (response.status === 401 && !refreshToken && token && !isLogin && sentToken === `Bearer ${token}`) {
+      for (const key of ['school_access_token', 'school_refresh_token', 'school_session', 'school_session_id']) sessionStorage.removeItem(key)
+      window.dispatchEvent(new Event('school-session-expired'))
+    }
     throw new ApiError(data.error || data.message || data.msg || `Request failed (HTTP ${response.status}). Please try again.`, response.status, data)
   }
   return { response, sessionGuard }
 }
 
 export async function api(path, options = {}) {
-  const { response, sessionGuard } = await authenticatedFetch(path, options)
-  const data = await response.json().catch(() => ({}))
+  const { validateResponse, ...requestOptions } = options
+  const { response, sessionGuard } = await authenticatedFetch(path, requestOptions)
+  return readJsonResponse(response, sessionGuard, validateResponse)
+}
+
+function invalidResponse() {
+  return new ApiError('The server returned an invalid response. Check whether the operation completed before trying again.', 502, { code: 'invalid_response' })
+}
+
+async function readJsonResponse(response, sessionGuard, validateResponse) {
+  if (response.status === 204) {
+    requireSession(sessionGuard)
+    if (validateResponse) throw invalidResponse()
+    return {}
+  }
+  let data
+  try { data = await response.json() } catch {
+    requireSession(sessionGuard)
+    throw invalidResponse()
+  }
   requireSession(sessionGuard)
+  if (!data || typeof data !== 'object' || (!Array.isArray(data) && !Object.keys(data).length)) throw invalidResponse()
+  if (data.success === false) throw new ApiError(data.message || data.error || 'The operation was not completed.', response.status, data)
+  if (validateResponse && !validateResponse(data)) throw invalidResponse()
   return data
 }
+
+const hasToken = value => typeof value === 'string' && value.trim().length > 0
+const loginResponse = data => hasToken(data.token) && data.user && typeof data.user === 'object' && hasToken(data.user.role)
+const creationResponse = data => data.success === true && hasToken(data.message)
 
 export async function downloadApi(path, filename) {
   const { response, sessionGuard } = await authenticatedFetch(path)
@@ -121,9 +182,12 @@ async function refreshAccessToken(refreshToken, generation) {
     method: 'POST',
     headers: { Authorization: `Bearer ${refreshToken}` },
   })
-  const data = await response.json().catch(() => ({}))
-  requireSession(generation)
-  if (!response.ok) throw new ApiError(data.error || data.message || 'Your session has expired.', response.status, data)
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    requireSession(generation)
+    throw new ApiError(data.message || data.error || data.msg || 'Unable to refresh your session.', response.status, data)
+  }
+  const data = await readJsonResponse(response, generation, data => hasToken(data.token) && hasToken(data.refresh_token))
   if (sessionStorage.getItem('school_refresh_token') !== refreshToken) throw new ApiError('School account changed during session refresh.', 409)
   sessionStorage.setItem('school_access_token', data.token)
   sessionStorage.setItem('school_refresh_token', data.refresh_token)
@@ -134,8 +198,17 @@ async function refreshAccessToken(refreshToken, generation) {
   return data
 }
 
+async function revokeToken(path, token) {
+  // Logout owns captured credentials and must survive local logout/account switches.
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!response.ok) throw new ApiError('Server logout could not be confirmed.', response.status)
+}
+
 export const schoolApi = {
-  schoolLogin: (values) => api('/auth/login', { method: 'POST', body: JSON.stringify(values) }),
+  assistantQuery: (question) => api('/assistant/query', { method: 'POST', body: JSON.stringify({ question }) }),
+  schoolLogin: (values) => api('/auth/login', { method: 'POST', body: JSON.stringify(values), validateResponse: loginResponse }),
   mfaStatus: () => api('/auth/mfa/status'),
   mfaSetup: () => api('/auth/mfa/setup', { method: 'POST' }),
   mfaEnable: (code) => api('/auth/mfa/enable', { method: 'POST', body: JSON.stringify({ code }) }),
@@ -148,13 +221,13 @@ export const schoolApi = {
   changePassword: (values) => api('/auth/change-password', { method: 'POST', body: JSON.stringify(values) }),
   forgotPassword: (values) => api('/auth/forgot-password', { method: 'POST', body: JSON.stringify(values) }),
   resetPassword: (values) => api('/auth/reset-password', { method: 'POST', body: JSON.stringify(values) }),
-  logout: (refreshToken) => api('/auth/logout', { method: 'POST', retry: false, headers: { Authorization: `Bearer ${refreshToken}` } }),
-  logoutAccess: (accessToken) => api('/auth/logout/access', { method: 'POST', retry: false, headers: { Authorization: `Bearer ${accessToken}` } }),
+  logout: (refreshToken) => revokeToken('/auth/logout', refreshToken),
+  logoutAccess: (accessToken) => revokeToken('/auth/logout/access', accessToken),
   profile: () => api('/auth/profile'),
   updateProfile: (values) => api('/auth/profile', { method: 'PUT', body: JSON.stringify(values) }),
   sessions: () => api('/auth/sessions'),
   revokeSession: (sessionId) => api(`/auth/sessions/${sessionId}`, { method: 'DELETE' }),
-  superAdminLogin: (values) => api('/super-admin/login', { method: 'POST', body: JSON.stringify(values) }),
+  superAdminLogin: (values) => api('/super-admin/login', { method: 'POST', body: JSON.stringify(values), validateResponse: loginResponse }),
   dashboard: () => api('/dashboard/home'),
   globalSearch: (query) => api(`/search?q=${encodeURIComponent(query)}`),
   featureAccess: () => api('/school/feature-access'),
@@ -171,13 +244,23 @@ export const schoolApi = {
   schools: () => api('/school/list'),
   superAdminSchools: (filters = {}) => api(`/super-admin/schools?${new URLSearchParams(filters)}`),
   schoolAdminOptions: () => api('/super-admin/schools/admin-options'),
+  superAdminSubscriptionPayments: (filters = {}) => api(`/super-admin/subscription-payments?${new URLSearchParams(filters)}`),
+  platformAlerts: (status = 'all') => api(`/super-admin/platform-alerts?status=${encodeURIComponent(status)}`),
+  markPlatformAlertRead: (alertId) => api(`/super-admin/platform-alerts/${alertId}/read`, { method: 'PATCH' }),
+  markAllPlatformAlertsRead: () => api('/super-admin/platform-alerts/read-all', { method: 'POST' }),
+  refundSubscriptionPayment: (paymentId, values) => api(`/super-admin/subscription-payments/${paymentId}/refund`, { method: 'POST', body: JSON.stringify(values) }),
   school: (schoolId) => api(`/school/${schoolId}`),
   subscriptionHistory: (schoolId, page = 1) => api(`/super-admin/schools/${schoolId}/subscription/history?page=${page}`),
   schoolSubscription: (schoolId) => api(`/super-admin/schools/${schoolId}/subscription`),
   updateSchoolSubscription: (schoolId, values) => api(`/super-admin/schools/${schoolId}/subscription`, { method: 'PATCH', body: JSON.stringify(values) }),
+  subscriptionBilling: () => api('/school/subscription/billing'),
+  createSubscriptionOrder: (plan, periodMonths, idempotencyKey) => api('/school/subscription/billing/orders', { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify({ plan, period_months: periodMonths }) }),
+  verifySubscriptionPayment: values => api('/school/subscription/billing/verify', { method: 'POST', body: JSON.stringify(values) }),
+  downloadSubscriptionReceipt: paymentId => downloadApi(`/school/subscription/billing/payments/${paymentId}/receipt`, `subscription-receipt-${paymentId}.pdf`),
   updateSchool: (schoolId, values) => api(`/school/${schoolId}`, { method: 'PUT', body: values instanceof FormData ? values : JSON.stringify(values) }),
   updateSchoolStatus: (schoolId, status) => api(`/school/${schoolId}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
-  createSchool: (values) => api('/school/setup', { method: 'POST', body: toFormData(values) }),
+  exportSchoolData: () => downloadApi('/school/data-export', 'school-data-export.zip'),
+  createSchool: (values) => api('/school/setup', { method: 'POST', body: toFormData(values), validateResponse: creationResponse }),
   branches: (filters = {}) => api('/branches?' + new URLSearchParams(filters)),
   createBranch: (values) => api('/branches', { method: 'POST', body: JSON.stringify(values) }),
   updateBranchStatus: (branchId, status) => api('/branches/' + branchId + '/status', { method: 'PATCH', body: JSON.stringify({ status }) }),
@@ -217,6 +300,7 @@ export const schoolApi = {
   updateSubject: (subjectId, values) => api(`/subjects/${subjectId}`, { method: 'PUT', body: JSON.stringify(values) }),
   deleteSubject: (subjectId) => api(`/subjects/${subjectId}`, { method: 'DELETE' }),
   timetable: (filters = '') => api(`/timetable${filters ? `?${filters}` : ''}`),
+  teacherAgenda: (from, to) => api(`/timetable/my-agenda?${new URLSearchParams({ from, to })}`),
   timetablePeriod: (periodId) => api(`/timetable/${periodId}`),
   createTimetablePeriod: (values) => api('/timetable', { method: 'POST', body: JSON.stringify(values) }),
   updateTimetablePeriod: (periodId, values) => api(`/timetable/${periodId}`, { method: 'PUT', body: JSON.stringify(values) }),
@@ -231,16 +315,19 @@ export const schoolApi = {
   updateUserStatus: (userId, values) => api(`/super-admin/users/${userId}/status`, { method: 'PATCH', body: JSON.stringify(values) }),
   updateTenantUser: (userId, values) => api(`/users/${userId}`, { method: 'PUT', body: JSON.stringify(values) }),
   updateTenantUserStatus: (userId, values) => api(`/users/${userId}/status`, { method: 'PATCH', body: JSON.stringify(values) }),
-  createUser: (values) => api('/create-school-admin', { method: 'POST', body: JSON.stringify(values) }),
-  createStudent: (values) => api('/student/create', { method: 'POST', body: toFormData(values) }),
+  createUser: (values) => api('/create-school-admin', { method: 'POST', body: JSON.stringify(values), validateResponse: creationResponse }),
+  createStudent: (values) => api('/student/create', { method: 'POST', body: toFormData(values), validateResponse: creationResponse }),
   createTeacher: (values) => api('/teacher/create', { method: 'POST', body: toFormData(values) }),
   createParent: (values) => api('/parent/create', { method: 'POST', body: JSON.stringify(values) }),
-  createClass: (values) => api('/class/create', { method: 'POST', body: JSON.stringify(values) }),
+  createClass: (values) => api('/class/create', { method: 'POST', body: JSON.stringify(values), validateResponse: creationResponse }),
   attendance: (date, className = 'All', section = 'All') => api(`/attendance/get?attendance_date=${date}&class_name=${encodeURIComponent(className)}&section=${encodeURIComponent(section)}`),
   attendanceReport: (filters = '') => api(`/attendance/report${filters ? `?${filters}` : ''}`),
   markAttendance: (values) => api('/attendance/mark', { method: 'POST', body: JSON.stringify(values) }),
   sendNotification: (type, values) => api(`/notifications/${type}`, { method: 'POST', body: JSON.stringify(values) }),
   notificationHistory: (limit = 50) => api(`/notifications/all?limit=${limit}`),
+  notificationInbox: (limit = 50) => api(`/notifications/inbox?limit=${encodeURIComponent(limit)}`),
+  markNotificationRead: (notificationId) => api(`/notifications/inbox/${notificationId}/read`, { method: 'PATCH' }),
+  markAllNotificationsRead: () => api('/notifications/inbox/read-all', { method: 'POST' }),
   notificationPreferences: () => api('/notifications/preferences'),
   saveNotificationPreferences: (values) => api('/notifications/preferences', { method: 'PATCH', body: JSON.stringify(values) }),
   notificationsByUser: (userId) => api(`/notifications/user?user_id=${encodeURIComponent(userId)}`),
@@ -305,6 +392,8 @@ export const schoolApi = {
   portalOverview: (studentId) => api(`/portal/overview${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
   portalAttendance: (studentId) => api(`/portal/attendance${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
   portalTimetable: (studentId) => api(`/portal/timetable${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
+  portalAgenda: (studentId, from, to) => api(`/portal/agenda?${new URLSearchParams({ ...(studentId ? { student_id: studentId } : {}), from, to })}`),
+  downloadPortalAgenda: (studentId, from, to) => downloadApi(`/portal/agenda.ics?${new URLSearchParams({ ...(studentId ? { student_id: studentId } : {}), from, to })}`, `student-agenda-${studentId || 'linked'}.ics`),
   portalAssignments: (studentId) => api(`/portal/assignments${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
   portalSubmitAssignment: (assignmentId, values) => api(`/portal/assignments/${assignmentId}/submission`, { method: 'POST', body: JSON.stringify(values) }),
   portalResults: (studentId) => api(`/portal/results${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
@@ -315,9 +404,9 @@ export const schoolApi = {
   downloadFeeReceipt: (paymentId) => downloadApi(`/portal/fees/payments/${paymentId}/receipt?format=pdf`, `fee-receipt-${paymentId}.pdf`),
   portalLibraryLoans: (studentId) => api(`/portal/library-loans${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
   portalDocuments: (studentId) => api(`/portal/documents${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
-  portalNotifications: (limit = 50) => api(`/portal/notifications?limit=${encodeURIComponent(limit)}`),
-  markPortalNotificationRead: (notificationId) => api(`/portal/notifications/${notificationId}/read`, { method: 'PATCH' }),
-  markAllPortalNotificationsRead: () => api('/portal/notifications/read-all', { method: 'POST' }),
+  portalNotifications: (limit = 50) => api(`/notifications/inbox?limit=${encodeURIComponent(limit)}`),
+  markPortalNotificationRead: (notificationId) => api(`/notifications/inbox/${notificationId}/read`, { method: 'PATCH' }),
+  markAllPortalNotificationsRead: () => api('/notifications/inbox/read-all', { method: 'POST' }),
   messageRecipients: (studentId = '') => api(`/messages/recipients${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
   messageThreads: () => api('/messages/threads'),
   messageThread: (threadId) => api(`/messages/threads/${threadId}`),
@@ -484,8 +573,8 @@ export const schoolApi = {
   hrSalaryHistory: (teacherId = '') => api(`/hr/salary-history${teacherId ? `?teacher_id=${encodeURIComponent(teacherId)}` : ''}`),
   upgradeAllSchools: () => api('/admin/upgrade-all-schools', { method: 'POST' }),
   operationsStatus: () => api('/admin/operations/status'),
-  onboardingPreview: (entity, file) => { const body = new FormData(); body.append('entity', entity); body.append('file', file); return api('/onboarding/preview', { method: 'POST', body }) },
-  onboardingImport: (entity, file) => { const body = new FormData(); body.append('entity', entity); body.append('file', file); return api('/onboarding/import', { method: 'POST', body }) },
+  onboardingPreview: (entity, file, mapping = {}) => { const body = new FormData(); body.append('entity', entity); body.append('file', file); body.append('mapping', JSON.stringify(mapping)); return api('/onboarding/preview', { method: 'POST', body }) },
+  onboardingImport: (entity, file, mapping = {}) => { const body = new FormData(); body.append('entity', entity); body.append('file', file); body.append('mapping', JSON.stringify(mapping)); return api('/onboarding/import', { method: 'POST', body }) },
   onboardingTemplate: (entity) => downloadApi(`/onboarding/template?entity=${encodeURIComponent(entity)}`, `${entity}-template.csv`),
   reportCatalog: () => api('/reports/catalog'),
   reportSummary: () => api('/reports/summary'),
