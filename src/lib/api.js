@@ -176,6 +176,7 @@ export async function downloadApi(path, filename) {
 
   try {
     const signed = await api(`/documents/files/${privateFile[1]}/download-url`, {
+      cache: 'no-store',
       validateResponse: data => typeof data.url === 'string' && data.url.length > 0,
     })
     const url = new URL(signed.url, window.location.origin)

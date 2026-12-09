@@ -72,3 +72,33 @@ test('private file download falls back to authenticated streaming for local stor
     URL.revokeObjectURL = originalRevoke
   }
 })
+
+test('each private file download requests a new non-cached URL', async () => {
+  const originals = { fetch: globalThis.fetch, sessionStorage: globalThis.sessionStorage, document: globalThis.document, window: globalThis.window }
+  const store = new Map([['school_access_token', 'test-token']])
+  const requests = []
+  const downloaded = []
+  let issued = 0
+  globalThis.sessionStorage = { getItem: key => store.get(key) || null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key) }
+  globalThis.window = { location: { origin: 'https://school.example' } }
+  globalThis.document = {
+    body: { appendChild() {} },
+    createElement: () => ({ click() { downloaded.push(this.href) }, remove() {} }),
+  }
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, options })
+    issued += 1
+    return Response.json({ success: true, url: `https://bucket.test/file-${issued}`, expires_in: 300 })
+  }
+
+  try {
+    const { downloadApi } = await import(`data:text/javascript;base64,${Buffer.from(loadApiSource()).toString('base64')}`)
+    await downloadApi('/documents/files/42', 'report.pdf')
+    await downloadApi('/documents/files/42', 'report.pdf')
+    assert.equal(requests.length, 2)
+    assert.ok(requests.every(request => request.options.cache === 'no-store'))
+    assert.deepEqual(downloaded, ['https://bucket.test/file-1', 'https://bucket.test/file-2'])
+  } finally {
+    Object.assign(globalThis, originals)
+  }
+})
