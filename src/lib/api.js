@@ -156,7 +156,7 @@ const hasToken = value => typeof value === 'string' && value.trim().length > 0
 const loginResponse = data => hasToken(data.token) && data.user && typeof data.user === 'object' && hasToken(data.user.role)
 const creationResponse = data => data.success === true && hasToken(data.message)
 
-export async function downloadApi(path, filename) {
+async function downloadBlobApi(path, filename) {
   const { response, sessionGuard } = await authenticatedFetch(path)
   const blob = await response.blob()
   requireSession(sessionGuard)
@@ -168,6 +168,31 @@ export async function downloadApi(path, filename) {
   document.body.appendChild(link); link.click(); link.remove()
   // Keep the blob alive until the browser has started reading the download.
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export async function downloadApi(path, filename) {
+  const privateFile = path.match(/^\/documents\/files\/(\d+)\/?$/)
+  if (!privateFile) return downloadBlobApi(path, filename)
+
+  try {
+    const signed = await api(`/documents/files/${privateFile[1]}/download-url`, {
+      validateResponse: data => typeof data.url === 'string' && data.url.length > 0,
+    })
+    const url = new URL(signed.url, window.location.origin)
+    if (!['http:', 'https:'].includes(url.protocol)) throw invalidResponse()
+    const link = document.createElement('a')
+    link.href = url.toString()
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    link.download = filename || ''
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+  } catch (error) {
+    // Local storage has no presigned URL support; preserve its authenticated stream path.
+    if (error.status === 409) return downloadBlobApi(path, filename)
+    throw error
+  }
 }
 
 export async function blobApi(path, options = {}) {
