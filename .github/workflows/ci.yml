@@ -133,3 +133,40 @@ jobs:
             test-results/
             api/api.log
             vite.log
+
+  staging-browser-smoke:
+    if: ${{ vars.STAGING_WEB_E2E_BASE_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Require staging demo credentials
+        env:
+          STAGING_E2E_SCHOOL_DOMAIN: ${{ secrets.STAGING_E2E_SCHOOL_DOMAIN }}
+          STAGING_E2E_ADMIN_EMAIL: ${{ secrets.STAGING_E2E_ADMIN_EMAIL }}
+          STAGING_E2E_ADMIN_PASSWORD: ${{ secrets.STAGING_E2E_ADMIN_PASSWORD }}
+        run: |
+          if [ -z "$STAGING_E2E_SCHOOL_DOMAIN" ] || [ -z "$STAGING_E2E_ADMIN_EMAIL" ] || [ -z "$STAGING_E2E_ADMIN_PASSWORD" ]; then
+            echo "::error::Configure STAGING_E2E_SCHOOL_DOMAIN, STAGING_E2E_ADMIN_EMAIL and STAGING_E2E_ADMIN_PASSWORD repository secrets."
+            exit 1
+          fi
+      - name: Exercise the deployed staging site and API
+        env:
+          WEB_E2E_BASE_URL: ${{ vars.STAGING_WEB_E2E_BASE_URL }}
+          STAGING_E2E_SCHOOL_DOMAIN: ${{ secrets.STAGING_E2E_SCHOOL_DOMAIN }}
+          STAGING_E2E_ADMIN_EMAIL: ${{ secrets.STAGING_E2E_ADMIN_EMAIL }}
+          STAGING_E2E_ADMIN_PASSWORD: ${{ secrets.STAGING_E2E_ADMIN_PASSWORD }}
+        run: npx playwright test e2e/staging_smoke.spec.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staging-browser-smoke-results
+          path: |
+            playwright-report/
+            test-results/

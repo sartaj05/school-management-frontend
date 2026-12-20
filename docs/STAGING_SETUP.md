@@ -27,4 +27,12 @@ This setup is for synthetic staging data only. Do not point the site at the
 production API or database. See the backend staging guide for database,
 storage, and payment limitations.
 
+The React CI workflow has an opt-in `staging-browser-smoke` job. Enable it by
+setting the Actions variable `STAGING_WEB_E2E_BASE_URL` to the deployed site
+origin and adding `STAGING_E2E_SCHOOL_DOMAIN`, `STAGING_E2E_ADMIN_EMAIL`, and
+`STAGING_E2E_ADMIN_PASSWORD` as repository secrets for a synthetic demo admin.
+The smoke signs in and loads the Fees collection register without creating or
+changing records. It remains unrun until the staging site and demo account are
+available.
+
 Render documents [Blueprint YAML and environment variable behavior](https://render.com/docs/blueprint-spec).
