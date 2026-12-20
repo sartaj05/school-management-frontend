@@ -79,12 +79,17 @@ jobs:
         with:
           repository: SABIR02071992/Flak-API---For-School-Management-System-app
           token: ${{ secrets.API_REPO_READ_TOKEN }}
-          ref: 8a957a06be445ef87be09f9cf79e934e4dfe4cdc
+          ref: 325c8692272a366db050108338b5a807a020f9a6
           path: api
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: pip install -r api/requirements.txt
+      - name: Check API contract reports and cross-stack mapping
+        run: |
+          python api/scripts/api_contract_coverage.py --check
+          python api/scripts/api_consumer_classification.py --check
+          python api/scripts/check_cross_stack_contract_drift.py --client web --client-root .
       - name: Prepare real API and synthetic tenant
         working-directory: api
         run: |
