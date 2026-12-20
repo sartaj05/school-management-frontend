@@ -56,6 +56,26 @@ test('an old 401 cannot replay a write in a newly signed-in account', () => scen
   assert.equal(store.get('school_access_token'), 'B-access')
 }))
 
+test('a late subscription denial cannot expire the newly signed-in account', () => scenario(async ({ api }, store, switchAccount) => {
+  let finish, started
+  const responseStarted = new Promise(resolve => { started = resolve })
+  const events = []
+  globalThis.window = { dispatchEvent: event => events.push(event.type) }
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 403,
+    json: () => new Promise(resolve => { finish = resolve; started() }),
+  })
+  const pending = api('/fees/invoices')
+  await responseStarted
+  switchAccount()
+  finish({ success: false, code: 'subscription_blocked', message: 'School subscription is suspended.' })
+  await assert.rejects(pending, error => error.status === 409)
+  assert.equal(store.get('school_access_token'), 'B-access')
+  assert.equal(store.get('school_refresh_token'), 'B-refresh')
+  assert.deepEqual(events, [])
+}))
+
 test('late refresh success and failure cannot replace or clear the new session', async () => {
   for (const status of [200, 401]) await scenario(async ({ schoolApi }, store, switchAccount) => {
     let finishRefresh
