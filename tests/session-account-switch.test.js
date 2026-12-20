@@ -178,11 +178,12 @@ for (const status of [429, 502, 503, 'offline']) test(`temporary refresh failure
 for (const refreshStatus of [401, 403]) test(`rejected refresh ${refreshStatus} expires the session instead of leaving unusable credentials`, () => scenario(async ({ api }, store) => {
   const events = []
   globalThis.window = { dispatchEvent: e => events.push(e.type) }
+  store.set('school_session', JSON.stringify({ user: { role: 'School Admin' }, school_plan: 'premium' }))
+  store.set('school_session_id', 'A-session')
   globalThis.fetch = async url => url.endsWith('/auth/refresh')
-    ? Response.json({ success: false, code: 'subscription_blocked', message: 'School subscription is suspended.' }, { status: refreshStatus })
+    ? Response.json({ success: false, code: refreshStatus === 401 ? 'permissions_changed' : 'subscription_blocked', message: 'Session access is no longer valid.' }, { status: refreshStatus })
     : Response.json({ message: 'Access session revoked' }, { status: 401 })
   await assert.rejects(api('/dashboard/home'), error => error.status === refreshStatus)
-  assert.equal(store.has('school_access_token'), false)
-  assert.equal(store.has('school_refresh_token'), false)
+  for (const key of ['school_access_token', 'school_refresh_token', 'school_session', 'school_session_id']) assert.equal(store.has(key), false)
   assert.deepEqual(events, ['school-session-expired'])
 }))
