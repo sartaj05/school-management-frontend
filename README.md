@@ -36,6 +36,11 @@ login, and a school workflow on the deployed site before using it for a guided
 demo. See the Flask repository's `DEPLOYMENT_GUIDE.md` for database, storage,
 backup, and worker limitations of the preview setup.
 
+For a separate staging Static Site, use [`render.staging.yaml`](render.staging.yaml)
+and follow [`docs/STAGING_SETUP.md`](docs/STAGING_SETUP.md). Point it only at
+the backend staging API and add the deployed site origin to that API's
+`CORS_ORIGINS`.
+
 ## Verify changes
 
 ```powershell
