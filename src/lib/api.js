@@ -203,6 +203,7 @@ export async function blobApi(path, options = {}) {
   return blob
 }
 
+
 async function refreshAccessToken(refreshToken, generation) {
   const response = await fetch(`${API_BASE}/auth/refresh`, {
     method: 'POST',
@@ -418,6 +419,8 @@ export const schoolApi = {
   portalOverview: (studentId) => api(`/portal/overview${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
   portalAttendance: (studentId) => api(`/portal/attendance${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
   portalTimetable: (studentId) => api(`/portal/timetable${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
+  portalSmartClassroom: (studentId) => api(`/portal/smart-classroom${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
+  portalSmartClassroomStream: (recordingId, studentId) => blobApi(`/portal/smart-classroom/recordings/${recordingId}/stream${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
   portalAgenda: (studentId, from, to) => api(`/portal/agenda?${new URLSearchParams({ ...(studentId ? { student_id: studentId } : {}), from, to })}`),
   downloadPortalAgenda: (studentId, from, to) => downloadApi(`/portal/agenda.ics?${new URLSearchParams({ ...(studentId ? { student_id: studentId } : {}), from, to })}`, `student-agenda-${studentId || 'linked'}.ics`),
   portalAssignments: (studentId) => api(`/portal/assignments${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ''}`),
