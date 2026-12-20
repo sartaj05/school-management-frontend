@@ -66,7 +66,7 @@ jobs:
       CI: 'true'
     steps:
       - uses: actions/checkout@v4
-      # Pin the coordinated API contract; update this SHA when changing it.
+      # Pin the API release contract; update this SHA with the backend release commit.
       - name: Validate private API checkout access
         env:
           API_REPO_READ_TOKEN: ${{ secrets.API_REPO_READ_TOKEN }}
@@ -79,7 +79,7 @@ jobs:
         with:
           repository: SABIR02071992/Flak-API---For-School-Management-System-app
           token: ${{ secrets.API_REPO_READ_TOKEN }}
-          ref: 770193a6529fdcc55ad8aef20283ee274960922e
+          ref: 842b168f803808922988f745de762e2eef0260a2
           path: api
       - uses: actions/setup-python@v5
         with:
