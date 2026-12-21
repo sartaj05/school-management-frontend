@@ -21,4 +21,16 @@ test('staging site signs in and loads a tenant workflow from the deployed API', 
   await expect(page.locator('.sidebar')).toContainText('Students')
   await page.getByRole('button', { name: 'Fees', exact: true }).click()
   await expect(page.getByText('Collection register')).toBeVisible()
+
+  const accessToken = await page.evaluate(() => sessionStorage.getItem('school_access_token'))
+  expect(accessToken, 'Login must store an access token before logout').toBeTruthy()
+  await page.getByTitle('Log out').click()
+  await expect(page).toHaveURL(/\/login$/)
+  await page.goto('/dashboard')
+  await expect(page).toHaveURL(/\/login$/)
+
+  const revokedSession = await page.request.get(new URL('/auth/profile', apiBase).toString(), {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })
+  expect(revokedSession.status(), 'The API must reject the access token revoked by sign-out').toBe(401)
 })
