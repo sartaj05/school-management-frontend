@@ -34,3 +34,18 @@ test('staging site signs in and loads a tenant workflow from the deployed API', 
   })
   expect(revokedSession.status(), 'The API must reject the access token revoked by sign-out').toBe(401)
 })
+
+test('staging login remains usable at mobile and desktop widths', async ({ page }) => {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1365, height: 900 }]) {
+    await page.setViewportSize(viewport)
+    await page.goto('/login')
+    await expect(page.locator('input[name="school_domain"]')).toBeVisible()
+    await expect(page.locator('input[name="email"]')).toBeVisible()
+    await expect(page.locator('input[name="password"]')).toBeVisible()
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      content: document.documentElement.scrollWidth,
+    }))
+    expect(dimensions.content, `Page must not overflow at ${viewport.width}px`).toBeLessThanOrEqual(dimensions.viewport + 1)
+  }
+})
