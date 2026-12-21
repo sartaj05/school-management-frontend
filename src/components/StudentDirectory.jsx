@@ -119,7 +119,7 @@ export default function StudentDirectory({ rows = [], canDelete, reload }) {
         <label>Class<select value={className} onChange={event => { setClassName(event.target.value); setPage(1) }}><option value="">All classes</option>{[...new Set(classes.map(item => item.class_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(name => <option key={name} value={name}>{name}</option>)}</select></label>
         {activeFilterCount > 0 && <button type="button" className="directory-clear" onClick={clearFilters}><RotateCcw size={15}/>Clear filters</button>}
       </div>
-      {error && <div className="form-error student-crud-message">{error}</div>}
+      {error && <div className="form-error student-crud-message" role="alert"><span>{error}</span><button type="button" onClick={() => loadDirectory(page)} disabled={directoryBusy}>Retry</button></div>}
       {message && <div className="success-notice student-crud-message">{message}</div>}
       {directoryBusy && directoryRows.length === 0
         ? <div className="empty-state directory-loading" role="status"><UserRound/><h3>Loading students…</h3></div>
