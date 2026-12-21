@@ -222,6 +222,9 @@ async function refreshAccessToken(refreshToken, generation) {
   observedAccessToken = data.token
   const session = JSON.parse(sessionStorage.getItem('school_session') || '{}')
   sessionStorage.setItem('school_session', JSON.stringify({ ...session, token: data.token, refresh_token: data.refresh_token }))
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new Event('school-session-refreshed'))
+  }
   return data
 }
 

@@ -145,13 +145,26 @@ function DashboardPageContent({ session, onLogout, onProfileUpdated, language = 
   useEffect(() => {
     if (isSuper) return undefined
     let active = true
-    schoolApi.featureAccess().then(result => {
-      if (!active) return
-      setFeatureMatrix(result.features || {})
-      setRolePermissions(result.permissions || null)
-      if (result.plan) setResolvedPlan(result.plan)
-    }).catch(() => { if (active) setFeatureMatrix({}) })
-    return () => { active = false }
+    const refreshPermissions = () => {
+      setFeatureMatrix(null)
+      setRolePermissions([])
+      schoolApi.featureAccess().then(result => {
+        if (!active) return
+        setFeatureMatrix(result.features || {})
+        setRolePermissions(Array.isArray(result.permissions) ? result.permissions : [])
+        if (result.plan) setResolvedPlan(result.plan)
+      }).catch(() => {
+        if (!active) return
+        setFeatureMatrix({})
+        setRolePermissions([])
+      })
+    }
+    refreshPermissions()
+    window.addEventListener('school-session-refreshed', refreshPermissions)
+    return () => {
+      active = false
+      window.removeEventListener('school-session-refreshed', refreshPermissions)
+    }
   }, [isSuper])
   // The server entitlement response is authoritative. Until it arrives, hide
   // gated modules instead of trusting stale/local plan metadata.

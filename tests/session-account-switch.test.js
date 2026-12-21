@@ -7,7 +7,7 @@ async function scenario(run) {
   const originals = { fetch: globalThis.fetch, sessionStorage: globalThis.sessionStorage, window: globalThis.window }
   const store = new Map([['school_access_token', 'A-access'], ['school_refresh_token', 'A-refresh']])
   globalThis.sessionStorage = { getItem: key => store.get(key) || null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key) }
-  globalThis.window = { dispatchEvent() { throw new Error('The new account must not be logged out') } }
+  globalThis.window = { dispatchEvent(event) { if (event.type === 'school-session-expired') throw new Error('The new account must not be logged out') } }
   const switchAccount = () => { store.set('school_access_token', 'B-access'); store.set('school_refresh_token', 'B-refresh') }
   const source = readFileSync(new URL('../src/lib/api.js', import.meta.url), 'utf8').replaceAll('import.meta.env.VITE_API_BASE_URL', "''")
   try {
