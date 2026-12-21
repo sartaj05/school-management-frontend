@@ -54,6 +54,21 @@ test.describe('React browser release smoke', () => {
     await expect(page.getByText('Delivery queue')).toBeVisible()
   })
 
+  test('student and fee workflows fit a narrow mobile viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await login(page)
+    const noPageOverflow = async () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+
+    await page.getByRole('button', { name: 'Students', exact: true }).click()
+    await expect(page.locator('.student-directory')).toBeVisible()
+    expect(await noPageOverflow()).toBeTruthy()
+
+    await page.getByRole('button', { name: /open navigation/i }).click()
+    await page.getByRole('button', { name: 'Fees', exact: true }).click()
+    await expect(page.getByText('Collection register')).toBeVisible()
+    expect(await noPageOverflow()).toBeTruthy()
+  })
+
   test('shows an explicit offline error boundary instead of reporting a false success', async ({ page }) => {
     await login(page)
     await page.context().setOffline(true)
