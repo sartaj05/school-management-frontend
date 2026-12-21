@@ -1,5 +1,5 @@
-import { api } from './api'
-import { draftScope } from './offlineDrafts'
+import { api } from './api.js'
+import { draftScope } from './offlineDrafts.js'
 
 const metaKey = (owner, key) => `school-attachment:${owner}:${key}`
 function assertOwner(owner) { if (!owner || draftScope() !== owner) throw new Error('The signed-in school account changed. Reopen your draft.') }

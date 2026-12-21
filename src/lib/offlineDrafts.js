@@ -1,5 +1,5 @@
-import { attachmentMeta, uploadAttachment, clearAttachment } from './offlineAttachments'
-import { api } from './api'
+import { attachmentMeta, uploadAttachment, clearAttachment } from './offlineAttachments.js'
+import { api } from './api.js'
 
 export function draftScope() {
   try {

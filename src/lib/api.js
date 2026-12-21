@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+const API_BASE = import.meta.env?.VITE_API_BASE_URL || '/api/v1'
 
 export function schoolChatRealtimeUrl() {
   const url = new URL(API_BASE, window.location.origin)
