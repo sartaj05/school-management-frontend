@@ -175,6 +175,25 @@ for (const status of [429, 502, 503, 'offline']) test(`temporary refresh failure
   assert.equal(store.get('school_refresh_token'), 'A-rotated')
 }))
 
+test('expired upload session discards the upload and notifies the app to sign in again', () => scenario(async ({ api }, store) => {
+  const events = []
+  globalThis.window = { dispatchEvent: event => events.push(event.type) }
+  store.set('school_session', JSON.stringify({ user: { role: 'School Admin' } }))
+  let uploads = 0
+  globalThis.fetch = async url => {
+    if (url.endsWith('/auth/refresh')) return Response.json({ message: 'Session revoked' }, { status: 403 })
+    uploads++
+    return Response.json({ message: 'Expired' }, { status: 401 })
+  }
+  const form = new FormData()
+  form.append('file', new Blob(['synthetic file'], { type: 'text/plain' }), 'demo.txt')
+  await assert.rejects(api('/documents/files', { method: 'POST', body: form }), error => error.status === 403)
+  assert.equal(uploads, 1, 'a rejected session must not replay the upload')
+  assert.deepEqual(events, ['school-session-expired'])
+  assert.equal(store.has('school_access_token'), false)
+  assert.equal(store.has('school_refresh_token'), false)
+}))
+
 for (const refreshStatus of [401, 403]) test(`rejected refresh ${refreshStatus} expires the session instead of leaving unusable credentials`, () => scenario(async ({ api }, store) => {
   const events = []
   globalThis.window = { dispatchEvent: e => events.push(e.type) }
