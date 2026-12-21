@@ -169,6 +169,13 @@ jobs:
           STAGING_E2E_ADMIN_EMAIL: ${{ secrets.STAGING_E2E_ADMIN_EMAIL }}
           STAGING_E2E_ADMIN_PASSWORD: ${{ secrets.STAGING_E2E_ADMIN_PASSWORD }}
         run: npx playwright test e2e/staging_smoke.spec.js
+      - name: Require a staging smoke report
+        if: always()
+        run: |
+          if [ ! -s playwright-report/index.html ]; then
+            echo "::error::Configured staging browser smoke did not produce its Playwright report."
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
