@@ -69,6 +69,20 @@ test.describe('React browser release smoke', () => {
     expect(await noPageOverflow()).toBeTruthy()
   })
 
+  test('keyboard can open students and fee controls have accessible names', async ({ page }) => {
+    await login(page)
+    const students = page.getByRole('button', { name: 'Students', exact: true })
+    await students.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.student-directory')).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Search students' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Next page' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Fees', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('combobox', { name: 'Invoice status filter' })).toBeVisible()
+  })
+
   test('shows an explicit offline error boundary instead of reporting a false success', async ({ page }) => {
     await login(page)
     await page.context().setOffline(true)
