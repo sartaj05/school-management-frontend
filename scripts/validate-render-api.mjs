@@ -14,7 +14,12 @@ try {
 }
 
 const pathname = apiUrl.pathname
-if (apiUrl.protocol !== 'https:' || !pathname.endsWith('/api/v1') || pathname.endsWith('/') || apiUrl.search || apiUrl.hash) {
+const host = apiUrl.hostname.toLowerCase()
+const placeholderHost = host === 'example.com' || host.endsWith('.example.com') ||
+  host.endsWith('.example.org') || host.endsWith('.invalid') || host === 'localhost' ||
+  host.endsWith('.local') || host.endsWith('.test') || host.includes('placeholder') ||
+  host.includes('your-api') || host.includes('demo')
+if (apiUrl.protocol !== 'https:' || !pathname.endsWith('/api/v1') || pathname.endsWith('/') || apiUrl.search || apiUrl.hash || apiUrl.username || apiUrl.password || placeholderHost) {
   console.error('VITE_API_BASE_URL must be an absolute HTTPS URL ending in /api/v1.')
   process.exit(1)
 }
