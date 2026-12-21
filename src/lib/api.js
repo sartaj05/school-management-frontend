@@ -21,6 +21,14 @@ export class ApiError extends Error {
   constructor(message, status, data) { super(message); this.status = status; this.data = data }
 }
 
+function safeErrorMessage(value, fallback) {
+  return String(value || fallback)
+    .replace(/\bBearer\s+[^\s,;]+/gi, 'Bearer [redacted]')
+    .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, '[redacted token]')
+    .replace(/\b(password|token|secret|api[_-]?key|authorization)\s*([:=])\s*[^\s,;]+/gi, '$1$2[redacted]')
+    .replace(/https?:\/\/[^\s?#]+\?[^\s]+/gi, value => `${value.split('?')[0]}?[redacted query]`)
+}
+
 let refreshPromise = null
 let sessionGeneration = 0
 let observedRefreshToken
@@ -119,7 +127,7 @@ async function authenticatedFetch(path, options = {}) {
       for (const key of ['school_access_token', 'school_refresh_token', 'school_session', 'school_session_id']) sessionStorage.removeItem(key)
       window.dispatchEvent(new Event('school-session-expired'))
     }
-    throw new ApiError(data.error || data.message || data.msg || `Request failed (HTTP ${response.status}). Please try again.`, response.status, data)
+    throw new ApiError(safeErrorMessage(data.error || data.message || data.msg, `Request failed (HTTP ${response.status}). Please try again.`), response.status, data)
   }
   return { response, sessionGuard }
 }
@@ -147,7 +155,7 @@ async function readJsonResponse(response, sessionGuard, validateResponse) {
   }
   requireSession(sessionGuard)
   if (!data || typeof data !== 'object' || (!Array.isArray(data) && !Object.keys(data).length)) throw invalidResponse()
-  if (data.success === false) throw new ApiError(data.message || data.error || 'The operation was not completed.', response.status, data)
+  if (data.success === false) throw new ApiError(safeErrorMessage(data.message || data.error, 'The operation was not completed.'), response.status, data)
   if (validateResponse && !validateResponse(data)) throw invalidResponse()
   return data
 }
@@ -212,7 +220,7 @@ async function refreshAccessToken(refreshToken, generation) {
   if (!response.ok) {
     const data = await response.json().catch(() => ({}))
     requireSession(generation)
-    throw new ApiError(data.message || data.error || data.msg || 'Unable to refresh your session.', response.status, data)
+    throw new ApiError(safeErrorMessage(data.message || data.error || data.msg, 'Unable to refresh your session.'), response.status, data)
   }
   const data = await readJsonResponse(response, generation, data => hasToken(data.token) && hasToken(data.refresh_token))
   if (sessionStorage.getItem('school_refresh_token') !== refreshToken) throw new ApiError('School account changed during session refresh.', 409)
