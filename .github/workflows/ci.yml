@@ -151,14 +151,20 @@ jobs:
           STAGING_E2E_SCHOOL_DOMAIN: ${{ secrets.STAGING_E2E_SCHOOL_DOMAIN }}
           STAGING_E2E_ADMIN_EMAIL: ${{ secrets.STAGING_E2E_ADMIN_EMAIL }}
           STAGING_E2E_ADMIN_PASSWORD: ${{ secrets.STAGING_E2E_ADMIN_PASSWORD }}
+          STAGING_API_BASE_URL: ${{ vars.STAGING_API_BASE_URL }}
         run: |
           if [ -z "$STAGING_E2E_SCHOOL_DOMAIN" ] || [ -z "$STAGING_E2E_ADMIN_EMAIL" ] || [ -z "$STAGING_E2E_ADMIN_PASSWORD" ]; then
             echo "::error::Configure STAGING_E2E_SCHOOL_DOMAIN, STAGING_E2E_ADMIN_EMAIL and STAGING_E2E_ADMIN_PASSWORD repository secrets."
             exit 1
           fi
+          if [ -z "$STAGING_API_BASE_URL" ]; then
+            echo "::error::Configure the STAGING_API_BASE_URL repository variable."
+            exit 1
+          fi
       - name: Exercise the deployed staging site and API
         env:
           WEB_E2E_BASE_URL: ${{ vars.STAGING_WEB_E2E_BASE_URL }}
+          STAGING_API_BASE_URL: ${{ vars.STAGING_API_BASE_URL }}
           STAGING_E2E_SCHOOL_DOMAIN: ${{ secrets.STAGING_E2E_SCHOOL_DOMAIN }}
           STAGING_E2E_ADMIN_EMAIL: ${{ secrets.STAGING_E2E_ADMIN_EMAIL }}
           STAGING_E2E_ADMIN_PASSWORD: ${{ secrets.STAGING_E2E_ADMIN_PASSWORD }}
