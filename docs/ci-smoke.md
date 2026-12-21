@@ -17,6 +17,13 @@ it is not silently skipped. The independent `billing-ui-smoke` and `quality`
 jobs still run. Update the
 pinned API SHA in `.github/workflows/ci.yml` when its contract changes.
 
+When `STAGING_WEB_E2E_BASE_URL` is configured, the staging smoke also requires
+the repository variables `STAGING_API_BASE_URL` and
+`PRODUCTION_API_BASE_URL`. `scripts/check-api-environments.mjs` validates both
+HTTPS `/api/v1` URLs and rejects a shared API origin before browser login.
+Configure these as non-secret Actions variables; do not use the production
+URL for staging smoke.
+
 Before merging, configure branch protection or a repository ruleset to require
 `quality`, `billing-ui-smoke` and `browser-api-smoke`, including for
 administrators, and require the branch to be up to date. Adding workflow jobs
