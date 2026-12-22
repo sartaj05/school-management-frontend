@@ -366,6 +366,7 @@ function UserDirectory({rows,reload,language='en'}) {
 }
 
 function DataList({ type, rows, onRefresh }) {
+  const [sort, setSort] = useState({ key: 'name', direction: 'asc' })
   const title = type === 'users' ? 'User' : type.charAt(0).toUpperCase() + type.slice(1)
   const rowName = (row, index) => row.first_name
     ? `${row.first_name} ${row.last_name || ''}`.trim()
@@ -375,6 +376,15 @@ function DataList({ type, rows, onRefresh }) {
     : row.father_name && row.mother_name
       ? `Mother: ${row.mother_name}`
       : row.department || row.role || row.section || row.domain || row.planSetup || row.plan_setup || row.address || 'No additional details'
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+  const sortedRows = [...rows].sort((left, right) => {
+    const value = row => sort.key === 'name' ? rowName(row, 0) : sort.key === 'details' ? rowDetails(row) : String(row.status || 'Active')
+    const result = collator.compare(value(left), value(right))
+    return sort.direction === 'asc' ? result : -result
+  })
+  const changeSort = key => setSort(current => ({ key, direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc' }))
+  const sortLabel = key => sort.key === key ? (sort.direction === 'asc' ? '↑' : '↓') : '↕'
+  const sortHeader = (key, label) => <th aria-sort={sort.key === key ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'}><button className="directory-sort-button" onClick={() => changeSort(key)} aria-label={`Sort by ${label}${sort.key === key ? `, currently ${sort.direction === 'asc' ? 'ascending' : 'descending'}` : ''}`}>{label}<span aria-hidden="true">{sortLabel(key)}</span></button></th>
 
   return <section className="data-panel">
     <div className="panel-title"><div><h2>{title} directory</h2></div><b>{rows.length} records</b></div>
@@ -382,8 +392,8 @@ function DataList({ type, rows, onRefresh }) {
       ? <EmptyState Icon={UsersRound} title={`No ${type} found`} message="There are no records here yet. Refresh to check for recent changes." actionLabel="Refresh list" onAction={onRefresh} />
       : <>
         <div className="table-wrap responsive-data-table">
-          <table><thead><tr><th>Name / title</th><th>Details</th><th>Status</th></tr></thead>
-            <tbody>{rows.map((row, index) => <tr key={row.id ?? index}>
+          <table><thead><tr>{sortHeader('name', 'Name / title')}{sortHeader('details', 'Details')}{sortHeader('status', 'Status')}</tr></thead>
+            <tbody>{sortedRows.map((row, index) => <tr key={row.id ?? index}>
               <td><div className={type === 'schools' ? 'school-cell' : ''}>
                 {type === 'schools' && <span className="school-logo">{row.logoPath ? <img src={schoolLogoUrl(row.logoPath)} alt={`${row.schoolName} logo`} onError={event => { event.currentTarget.style.display = 'none' }} /> : <School />}</span>}
                 <div><b>{rowName(row, index)}</b><small>{row.email || row.adminEmail || row.mobile || row.teacher_id || row.admission_no || row.description || ''}</small></div>
@@ -394,7 +404,8 @@ function DataList({ type, rows, onRefresh }) {
           </table>
         </div>
         <div className="responsive-data-cards" aria-label={`${title} records`}>
-          {rows.map((row, index) => <article className="responsive-data-card" key={row.id ?? index}>
+          <div className="responsive-sort-control"><label htmlFor={`sort-${type}`}>Sort records</label><select id={`sort-${type}`} value={`${sort.key}-${sort.direction}`} onChange={event => { const [key, direction] = event.target.value.split('-'); setSort({ key, direction }) }}><option value="name-asc">Name A to Z</option><option value="name-desc">Name Z to A</option><option value="details-asc">Details A to Z</option><option value="details-desc">Details Z to A</option><option value="status-asc">Status A to Z</option><option value="status-desc">Status Z to A</option></select></div>
+          {sortedRows.map((row, index) => <article className="responsive-data-card" key={row.id ?? index}>
             <div><b>{rowName(row, index)}</b><span className="status-pill">{row.status || 'Active'}</span></div>
             <p>{rowDetails(row)}</p>
             {(row.email || row.adminEmail || row.mobile || row.admission_no) && <small>{row.email || row.adminEmail || row.mobile || row.admission_no}</small>}
