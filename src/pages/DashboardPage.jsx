@@ -599,7 +599,7 @@ function StudentForm({onDone,students=[]}) {
   const selectedSection=sectionChoice
   async function submit(e){e.preventDefault();if(values.mobile&&!phoneOk(values.mobile)){setError('Enter a valid Indian mobile number: 10 digits starting with 6, 7, 8, or 9.');return}setBusy(true);setError('');try{const result=await schoolApi.createStudent({...values,section:selectedSection});onDone(result.message||'Student registered successfully.')}catch(err){setError(err.message)}finally{setBusy(false)}}
   return <form className="editor-card" onSubmit={submit}>
-    <div className="editor-heading"><UsersRound/><div><h3>Register a student</h3><p>Choose a class from the school setup. Sections are listed for the selected class.</p></div></div>
+    <div className="editor-heading"><UsersRound/><div><h3>Register a student</h3><p>Choose a class from the school setup. Sections are listed for the selected class.</p></div></div><p className="field-help required-fields-help">Fields marked * are required. Enter a mobile number only if the school has verified it.</p>
     <div className="field-grid three">
       <label>Admission number *<input required value={values.admission_no} onChange={e=>field('admission_no',e.target.value)} /></label>
       <label>First name *<input required value={values.first_name} onChange={e=>field('first_name',e.target.value)} /></label>
