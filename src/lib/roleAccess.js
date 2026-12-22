@@ -17,8 +17,7 @@ for (const [role, pages] of Object.entries({
   Parent: ['pickup', 'serviceRequests'], 'Accounts Staff': ['serviceRequests'],
 })) ROLE_PAGE_ACCESS[role].push(...pages)
 
-// The six roles below are the cross-platform release contract. Operational
-// roles such as Hostel Staff and Driver remain supported separately.
+// All eight seeded demo roles are in the cross-platform release contract.
 export const CORE_RELEASE_ROLES = [
   'super_admin',
   'School Admin',
@@ -26,6 +25,8 @@ export const CORE_RELEASE_ROLES = [
   'Accounts Staff',
   'Parent',
   'Student',
+  'Hostel Staff',
+  'Driver',
 ]
 
 export function coreRolePageMatrix() {

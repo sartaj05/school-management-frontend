@@ -9,6 +9,8 @@ const CORE_ROLE_EXPECTATIONS = {
   'Accounts Staff': ['overview', 'reports', 'scheduledReports', 'fees', 'finance', 'scholarships', 'expenses', 'notifications', 'settings'],
   Parent: ['overview', 'portal', 'calendar', 'meetings', 'messages', 'documents', 'notifications', 'settings'],
   Student: ['overview', 'portal', 'calendar', 'messages', 'documents', 'notifications', 'leave', 'settings'],
+  'Hostel Staff': ['overview', 'hostel', 'notifications', 'settings'],
+  Driver: ['overview', 'transport', 'notifications', 'settings'],
 }
 
 CORE_ROLE_EXPECTATIONS['School Admin'].push('onlineExams', 'pickup', 'serviceRequests')
@@ -17,7 +19,7 @@ CORE_ROLE_EXPECTATIONS.Student.push('onlineExams')
 CORE_ROLE_EXPECTATIONS.Parent.push('pickup', 'serviceRequests')
 CORE_ROLE_EXPECTATIONS['Accounts Staff'].push('serviceRequests')
 
-test('core release matrix contains the complete six-role contract', () => {
+test('release matrix contains the complete eight-role contract', () => {
   assert.deepEqual(new Set(CORE_RELEASE_ROLES), new Set(Object.keys(CORE_ROLE_EXPECTATIONS)))
   assert.deepEqual(coreRolePageMatrix(), CORE_ROLE_EXPECTATIONS)
   for (const pages of Object.values(coreRolePageMatrix())) {
