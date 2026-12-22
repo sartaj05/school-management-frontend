@@ -50,6 +50,10 @@
 .app-shell .dashboard-breadcrumb button { min-width: 0; padding: 0; border: 0; background: transparent; color: var(--blue); font: inherit; cursor: pointer; }
 .app-shell .dashboard-breadcrumb [aria-current="page"] { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .app-shell .dashboard-breadcrumb button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 3px; }
+.app-shell .form-context { display: flex; align-items: center; gap: 9px; width: fit-content; max-width: 100%; margin: 0 0 12px; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-muted); color: var(--blue); }
+.app-shell .form-context span,.app-shell .form-context b,.app-shell .form-context small { display: block; min-width: 0; }
+.app-shell .form-context b { overflow-wrap: anywhere; color: var(--ink); font-size: 11px; }
+.app-shell .form-context small { margin-top: 2px; color: var(--muted); font-size: 10px; }
 .app-shell .sidebar nav button { min-height: 43px; padding: 10px 12px; gap: 10px; border-radius: 8px; font-size: 12px; font-weight: 600; color: #60667b; transition: background .15s, color .15s; }
 .app-shell .sidebar nav button > svg:first-child { width: 18px; height: 18px; flex-shrink: 0; stroke-width: 1.8; }
 .app-shell .sidebar nav button:hover { background: #f7f5fc; color: #5342a7; }
