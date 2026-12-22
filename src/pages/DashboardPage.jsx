@@ -363,7 +363,44 @@ function UserDirectory({rows,reload,language='en'}) {
   return <section className="data-panel user-directory"><div className="panel-title"><div><span>{t('Account management')}</span><h2>{t('User directory')}</h2></div><b>{rows.length} records</b></div>{error&&<div className="form-error user-directory-message">{error}</div>}{message&&<div className="success-notice user-directory-message">{message}</div>}{rows.length===0?<div className="empty-state"><UsersRound/><h3>No users found</h3><p>Create a user account to see it here.</p></div>:<div className="table-wrap"><table><thead><tr><th>{t('Name')}</th><th>{t('Email')}</th><th>{t('Mobile')}</th><th>{t('Role')}</th><th>{t('School')}</th><th>{t('Created')}</th><th>{t('Status')}</th><th>{t('Actions')}</th></tr></thead><tbody>{rows.map(row=><tr key={`${row.school_domain}-${row.id}`}><td><b>{row.name}</b></td><td>{row.email}</td><td>{row.mobile||'-'}</td><td>{t(row.role)}</td><td>{row.school_name||row.school_domain}</td><td>{row.created_at?new Date(row.created_at).toLocaleString():'-'}</td><td><span className={`status-pill ${row.status==='inactive'?'inactive':''}`}>{t(row.status==='inactive'?'Inactive':'Active')}</span></td><td><div className="student-row-actions"><button onClick={()=>setEditing({...row})} disabled={busy}><Edit3/>{t('Edit')}</button><button className={row.status==='active'?'danger':'activate'} onClick={()=>toggle(row)} disabled={busy}>{row.status==='active'?<PowerOff/>:<Power/>}{row.status==='active'?t('Deactivate'):t('Activate')}</button></div></td></tr>)}</tbody></table></div>}{editing&&<form className="user-edit-form" onSubmit={save}><div className="field-grid three"><label>Name *<input required value={editing.name||''} onChange={event=>field('name',event.target.value)}/></label><label>Email *<input required type="email" value={editing.email||''} onChange={event=>field('email',event.target.value)}/></label><label>Mobile *<input required value={editing.mobile||''} onChange={event=>field('mobile',phoneValue(event.target.value))}/></label><label>Role *<select value={editing.role||''} onChange={event=>field('role',event.target.value)}><option>School Admin</option><option>Teacher</option><option>Student</option><option>Parent</option></select></label><label>School<input readOnly value={editing.school_name||editing.school_domain||''}/></label></div><div className="student-row-actions"><button className="button button-small" disabled={busy}><Save/>{busy?'Saving...':'Save user'}</button><button type="button" onClick={()=>setEditing(null)}>{t('Cancel')}</button></div></form>}</section>
 }
 
-function DataList({type,rows,onRefresh}) { const title=type==='users'?'User':type.charAt(0).toUpperCase()+type.slice(1); return <section className="data-panel"><div className="panel-title"><div><h2>{title} directory</h2></div><b>{rows.length} records</b></div>{rows.length===0?<EmptyState Icon={UsersRound} title={`No ${type} found`} message="There are no records here yet. Refresh to check for recent changes." actionLabel="Refresh list" onAction={onRefresh}/>:<div className="table-wrap"><table><thead><tr><th>Name / title</th><th>Details</th><th>Status</th></tr></thead><tbody>{rows.map((row,i)=><tr key={row.id??i}><td><div className={type==='schools'?'school-cell':''}>{type==='schools'&&<span className="school-logo">{row.logoPath?<img src={schoolLogoUrl(row.logoPath)} alt={`${row.schoolName} logo`} onError={e=>{e.currentTarget.style.display='none'}}/>:<School/>}</span>}<div><b>{row.first_name ? `${row.first_name} ${row.last_name||''}` : row.father_name||row.mother_name||row.full_name||row.class_name||row.name||row.schoolName||row.domain||`Record ${i+1}`}</b><small>{row.email||row.adminEmail||row.mobile||row.teacher_id||row.admission_no||row.description||''}</small></div></div></td><td>{type==='users'?<><b>{row.role||'User'}</b><small className="user-school-context">{row.school_name||row.school_domain||'School not assigned'}</small><small className="user-contact">Mobile: {row.mobile||'-'}</small><small className="user-created">Created: {row.created_at?new Date(row.created_at).toLocaleString():'-'}</small></>:row.father_name&&row.mother_name?`Mother: ${row.mother_name}`:row.department||row.role||row.section||row.domain||row.planSetup||row.plan_setup||row.address||'-'}</td><td><span className="status-pill">{row.status||'Active'}</span></td></tr>)}</tbody></table></div>}</section> }
+function DataList({ type, rows, onRefresh }) {
+  const title = type === 'users' ? 'User' : type.charAt(0).toUpperCase() + type.slice(1)
+  const rowName = (row, index) => row.first_name
+    ? `${row.first_name} ${row.last_name || ''}`.trim()
+    : row.father_name || row.mother_name || row.full_name || row.class_name || row.name || row.schoolName || row.domain || `Record ${index + 1}`
+  const rowDetails = row => type === 'users'
+    ? [row.role || 'User', row.school_name || row.school_domain || 'School not assigned', row.mobile && `Mobile: ${row.mobile}`].filter(Boolean).join(' · ')
+    : row.father_name && row.mother_name
+      ? `Mother: ${row.mother_name}`
+      : row.department || row.role || row.section || row.domain || row.planSetup || row.plan_setup || row.address || 'No additional details'
+
+  return <section className="data-panel">
+    <div className="panel-title"><div><h2>{title} directory</h2></div><b>{rows.length} records</b></div>
+    {rows.length === 0
+      ? <EmptyState Icon={UsersRound} title={`No ${type} found`} message="There are no records here yet. Refresh to check for recent changes." actionLabel="Refresh list" onAction={onRefresh} />
+      : <>
+        <div className="table-wrap responsive-data-table">
+          <table><thead><tr><th>Name / title</th><th>Details</th><th>Status</th></tr></thead>
+            <tbody>{rows.map((row, index) => <tr key={row.id ?? index}>
+              <td><div className={type === 'schools' ? 'school-cell' : ''}>
+                {type === 'schools' && <span className="school-logo">{row.logoPath ? <img src={schoolLogoUrl(row.logoPath)} alt={`${row.schoolName} logo`} onError={event => { event.currentTarget.style.display = 'none' }} /> : <School />}</span>}
+                <div><b>{rowName(row, index)}</b><small>{row.email || row.adminEmail || row.mobile || row.teacher_id || row.admission_no || row.description || ''}</small></div>
+              </div></td>
+              <td>{rowDetails(row)}</td>
+              <td><span className="status-pill">{row.status || 'Active'}</span></td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        <div className="responsive-data-cards" aria-label={`${title} records`}>
+          {rows.map((row, index) => <article className="responsive-data-card" key={row.id ?? index}>
+            <div><b>{rowName(row, index)}</b><span className="status-pill">{row.status || 'Active'}</span></div>
+            <p>{rowDetails(row)}</p>
+            {(row.email || row.adminEmail || row.mobile || row.admission_no) && <small>{row.email || row.adminEmail || row.mobile || row.admission_no}</small>}
+          </article>)}
+        </div>
+      </>}
+  </section>
+}
 function PageActions({page,canCreate,open,setOpen,isSuper=false}) { if(!canCreate||!['students','teachers','parents','classes','schools','users'].includes(page)) return null; const label=page==='students'?'student':page==='teachers'?'teacher':page==='parents'?'parent':page==='classes'?'class':page==='schools'?'school':page==='users'&&isSuper?'School Admin':'user'; const description=page==='users'&&isSuper?'Manage login accounts here. Each row is a person’s account. Manage school profiles under Schools.':page==='schools'?'Add school profiles here. Then create its School Admin login under Users.':'Add new records directly to your school API.'; return <div className="page-actions"><p>{description}</p><button className="button button-small" onClick={()=>setOpen(!open)}>{open?<X size={17}/>:<Plus size={17}/>} {open?'Close form':`Add ${label}`}</button></div> }
 
 function studentRowsFromResponse(result) {
