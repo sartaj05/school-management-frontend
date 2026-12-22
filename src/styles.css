@@ -367,8 +367,10 @@ input,select,textarea{max-width:100%}
 .input-wrap input{font-size:13px}
 .input-wrap button{border-radius:7px;color:#64748b;cursor:pointer}
 .input-wrap button:hover{background:#eef2ff;color:#3730a3}
-.login-box .button-full{min-height:48px;border-radius:12px;background:linear-gradient(135deg,#4f46e5,#6366f1);box-shadow:0 12px 24px rgba(79,70,229,.22)}
-.login-box .button-full:hover{background:linear-gradient(135deg,#4338ca,#4f46e5)}
+.login-box .button-full{display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;border-radius:12px;background:#6d57b5;box-shadow:0 8px 18px rgba(76,58,138,.2)}
+.login-box .button-full:hover{background:#4c3a8a}
+.login-button-spinner{width:16px;height:16px;flex:0 0 16px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:login-spin .7s linear infinite}
+@keyframes login-spin{to{transform:rotate(360deg)}}
 .login-help{margin-bottom:0;line-height:1.5}
 @media(max-width:900px){.login-page{grid-template-columns:1fr}.login-aside{min-height:330px;padding:34px 28px}.login-aside h1{font-size:clamp(38px,8vw,56px)}.login-panel{min-height:calc(100vh - 330px);padding:32px 18px}}
 @media(max-width:600px){.login-aside{min-height:290px;padding:27px 22px}.login-aside .logo{font-size:20px}.login-aside .logo span{width:40px;height:40px}.login-aside h1{margin:20px 0 11px;font-size:35px}.login-aside p{font-size:14px}.login-panel{padding:22px 12px}.login-box{padding:25px 19px;border-radius:21px}.login-heading h2{font-size:27px}.back-link{margin-bottom:22px}}
