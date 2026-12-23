@@ -14,6 +14,13 @@ screen reader on the deployed URL.
   records never cross the school boundary.
 - Verify logout clears the session and refresh-token storage, then verify the
   browser back button cannot reopen the dashboard.
+- As Super Admin, create a synthetic trial school and its first admin in one
+  flow; verify the temporary password is required to change at first login.
+- Submit a synthetic demo request, open the Super Admin inbox, and verify the
+  school segment and contact-consent record. Delete the request and confirm it
+  no longer appears.
+- As School Admin, open the launch checklist and verify counts update after
+  creating classes, teachers, students, timetable periods and parent accounts.
 
 ## Accessibility checks
 
@@ -30,3 +37,5 @@ screen reader on the deployed URL.
 - Confirm loading, empty and API-error states are visible instead of silently
   showing placeholder values.
 - Do not use real student, parent or payment data in the demo environment.
+- Before a real-school pilot, require the school's privacy and data-handling
+  review, including guardian permissions, retention, export and deletion.

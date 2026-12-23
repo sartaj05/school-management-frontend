@@ -2,6 +2,7 @@ import ExamCorrections from './ExamCorrections'
 import StudentSupport from './StudentSupport'
 import AttendanceCorrections from './AttendanceCorrections'
 import NotificationRecord from './NotificationRecord'
+import NotificationPreferences from './NotificationPreferences'
 import MessagingCenter from './MessagingCenter'
 import HomeworkHistory from './HomeworkHistory'
 import OfflineAttachment from './OfflineAttachment'
@@ -9,46 +10,75 @@ import OpenInApp from './OpenInApp'
 import IssuedDocuments from './IssuedDocuments'
 import MyChildren from './MyChildren'
 import OfflineDrafts from './OfflineDrafts'
-import { savedDrafts, saveDraft, submitDraft } from '../lib/offlineDrafts'
+import { draftScope, savedDrafts, saveDraft, submitDraft } from '../lib/offlineDrafts'
 import { openFeePayment } from '../lib/feePayment'
 /* eslint-disable react-hooks/set-state-in-effect */
-import { BookCheck, CalendarCheck, CircleDollarSign, LibraryBig, Award, UserRound, Download, Send, CreditCard, FileText, Bell, CheckCheck, MessageCircle } from 'lucide-react'
+import { BookCheck, CalendarCheck, CircleDollarSign, LibraryBig, Award, UserRound, Download, Send, CreditCard, FileText, Bell, CheckCheck, MessageCircle, Video, Play } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { schoolApi } from '../lib/api'
 
 const tabs = [
   ['overview', 'Overview', UserRound], ['attendance', 'Attendance', CalendarCheck],
   ['timetable', 'Timetable', CalendarCheck], ['assignments', 'Assignments', BookCheck],
-  ['results', 'Results', Award], ['fees', 'Fees', CircleDollarSign], ['library', 'Library', LibraryBig], ['documents', 'Documents', FileText], ['notifications', 'Notifications', Bell], ['messages', 'Messages', MessageCircle], ['calendar', 'Calendar', CalendarCheck],
+  ['results', 'Results', Award], ['fees', 'Fees', CircleDollarSign], ['library', 'Library', LibraryBig], ['smartClassroom', 'Classroom recordings', Video], ['documents', 'Documents', FileText], ['notifications', 'Notifications', Bell], ['messages', 'Messages', MessageCircle], ['calendar', 'Calendar', CalendarCheck],
 ]
 
 const date = value => value ? new Date(value).toLocaleDateString() : '—'
 
-export default function ParentStudentPortal({ user, initialTab = 'overview' }) {
+export default function ParentStudentPortal({ user, initialTab = 'overview', initialStudentId = '', initialSchool = '' }) {
   const [me, setMe] = useState(null), [studentId, setStudentId] = useState(''), [tab, setTab] = useState(initialTab)
+  const [agendaFrom, setAgendaFrom] = useState(() => new Date().toISOString().slice(0, 10))
+  const [agendaTo, setAgendaTo] = useState(() => { const day = new Date(); day.setDate(day.getDate() + 30); return day.toISOString().slice(0, 10) })
   const [data, setData] = useState(null), [loading, setLoading] = useState(true), [error, setError] = useState(''), [revision, setRevision] = useState(0)
 
   useEffect(() => {
+    let active = true
+    setStudentId(''); setMe(null); setError(''); setLoading(true)
     schoolApi.portalMe().then(result => {
+      if (!active) return
       setMe(result)
-      const initial = result.student?.id || result.children?.[0]?.id || ''
+      const linked = result.student ? [result.student] : (result.children || [])
+      if (initialSchool && initialSchool !== draftScope()?.split(':')[0]) {
+        setError('This link belongs to a different school. Sign in to that school first.')
+        return
+      }
+      const requested = initialStudentId ? linked.find(child => String(child.id) === String(initialStudentId)) : null
+      if (initialStudentId && !requested) {
+        setError('This child is not linked to your account.')
+        return
+      }
+      const initial = requested?.id || linked[0]?.id || ''
       setStudentId(initial ? String(initial) : '')
-    }).catch(e => setError(e.message)).finally(() => setLoading(false))
-  }, [])
+    }).catch(e => { if (active) setError(e.message) }).finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [initialStudentId, initialSchool])
 
   useEffect(() => {
     if (!studentId) return
-    const methods = { overview: schoolApi.portalOverview, attendance: schoolApi.portalAttendance, timetable: schoolApi.portalTimetable, assignments: schoolApi.portalAssignments, results: schoolApi.portalResults, fees: schoolApi.portalFees, library: schoolApi.portalLibraryLoans, documents: schoolApi.portalDocuments, notifications: schoolApi.portalNotifications, messages: schoolApi.messageThreads, calendar: schoolApi.calendarEvents }
+    const methods = { overview: schoolApi.portalOverview, attendance: schoolApi.portalAttendance, timetable: schoolApi.portalTimetable, assignments: schoolApi.portalAssignments, results: schoolApi.portalResults, fees: schoolApi.portalFees, library: schoolApi.portalLibraryLoans, smartClassroom: schoolApi.portalSmartClassroom, documents: schoolApi.portalDocuments, notifications: schoolApi.portalNotifications, messages: schoolApi.messageThreads, calendar: schoolApi.calendarEvents }
     setLoading(true); setError(''); setData(null)
-    const portalRequest = ['calendar', 'notifications', 'messages'].includes(tab) ? methods[tab]() : methods[tab](studentId)
+    const portalRequest = tab === 'timetable'
+      ? schoolApi.portalAgenda(studentId, agendaFrom, agendaTo)
+      : ['calendar', 'notifications', 'messages'].includes(tab) ? methods[tab]() : methods[tab](studentId)
     let active = true
     portalRequest.then(r => { if(active) setData(r) }).catch(e => { if(active) setError(e.message) }).finally(() => { if(active) setLoading(false) })
     return () => { active = false }
-  }, [tab, studentId, revision])
+  }, [tab, studentId, revision, agendaFrom, agendaTo])
+
+  useEffect(() => {
+    if (tab !== 'notifications') return undefined
+    const refreshInbox = () => setRevision(value => value + 1)
+    window.addEventListener('eduflow:notification-changed', refreshInbox)
+    const fallback = setInterval(refreshInbox, 60000)
+    return () => {
+      window.removeEventListener('eduflow:notification-changed', refreshInbox)
+      clearInterval(fallback)
+    }
+  }, [tab])
 
   if (loading && !me) return <div className="loading-grid"><i/><i/><i/></div>
   if (error && !me) return <section className="empty-state"><UserRound/><h3>Portal access is not ready</h3><p>{error}</p></section>
-  if (!studentId) return <section className="empty-state"><UserRound/><h3>No student is linked</h3><p>Ask your School Admin to link your account to an active Parent or Student profile.</p></section>
+  if (!studentId) return <section className="empty-state"><UserRound/><h3>{error ? 'Unable to open this student' : 'No student is linked'}</h3><p>{error || 'Ask your School Admin to link your account to an active Parent or Student profile.'}</p></section>
 
   const children = me?.children || []
   return <>
@@ -62,11 +92,11 @@ export default function ParentStudentPortal({ user, initialTab = 'overview' }) {
     {tab==='results'&&<ExamCorrections key={studentId} user={user} studentId={studentId}/>}
       {tab==='overview'&&<StudentSupport key={studentId} user={user} studentId={studentId}/>}
       {tab==='attendance'&&<AttendanceCorrections key={studentId} user={user} studentId={studentId}/>}
-    {loading ? <div className="loading-grid"><i/><i/><i/></div> : <PortalData tab={tab} data={data?.data} unreadCount={data?.unread_count} studentId={studentId} user={user} onChanged={() => setRevision(value => value + 1)} />}
+    {loading ? <div className="loading-grid"><i/><i/><i/></div> : <PortalData tab={tab} data={tab === 'timetable' ? data?.agenda : data?.data} unreadCount={data?.unread_count} studentId={studentId} user={user} onChanged={() => setRevision(value => value + 1)} agendaRange={{ from: agendaFrom, to: agendaTo }} onAgendaRangeChange={{ from: setAgendaFrom, to: setAgendaTo }} />}
   </>
 }
 
-function PortalData({ tab, data, unreadCount, studentId, user, onChanged }) {
+function PortalData({ tab, data, unreadCount, studentId, user, onChanged, agendaRange, onAgendaRangeChange }) {
   if (tab === 'overview') return <div className="stat-grid">
     <article><small>Attendance</small><b>{data?.attendance?.percentage ?? 0}%</b><span>{data?.attendance?.present || 0} present days</span></article>
     <article><small>Open assignments</small><b>{data?.assignments_open ?? 0}</b><span>Published and due</span></article>
@@ -75,18 +105,74 @@ function PortalData({ tab, data, unreadCount, studentId, user, onChanged }) {
   </div>
   if (tab === 'calendar') return <PortalCalendar rows={Array.isArray(data) ? data : []}/>
   const rows = Array.isArray(data) ? data : []
+  if (tab === 'smartClassroom') return <PortalSmartClassroom rows={rows} studentId={studentId}/>
+  if (tab === 'timetable') return <PortalAgenda rows={rows} studentId={studentId} range={agendaRange} onRangeChange={onAgendaRangeChange}/>
   if (tab === 'assignments') return <PortalAssignments key={studentId} studentId={studentId} rows={rows} onChanged={onChanged}/>
   if (tab === 'fees') return <PortalFees rows={rows} onChanged={onChanged}/>
   if (tab === 'documents') return <><IssuedDocuments key={studentId} studentId={studentId}/><PortalDocuments rows={rows} studentId={studentId}/></>
-  if (tab === 'notifications') return <PortalNotifications rows={rows} unreadCount={unreadCount} onChanged={onChanged}/>
+  if (tab === 'notifications') return <><NotificationPreferences/><PortalNotifications rows={rows} unreadCount={unreadCount} onChanged={onChanged}/></>
   if (tab === 'messages') return <PortalMessages rows={rows} studentId={studentId} user={user} onChanged={onChanged}/>
   if (!rows.length) return <section className="empty-state"><BookCheck/><h3>No records found</h3><p>There is no information to display for this student yet.</p></section>
   return <section className="data-panel"><div className="table-wrap"><table><thead><tr>{headers(tab).map(header => <th key={header}>{header}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row.id || `${row.exam_id}-${row.subject_code}`}><Cells tab={tab} row={row}/></tr>)}</tbody></table></div></section>
 }
 
+function PortalAgenda({ rows, studentId, range, onRangeChange }) {
+  const [kind, setKind] = useState('all')
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
+  const visible = rows.filter(row => kind === 'all' || row.type === kind)
+  const dateOf = row => row.date || row.session_date || row.starts_at?.slice(0, 10)
+  const timeOf = row => row.start_time || (row.all_day ? 'All day' : row.starts_at?.slice(11, 16)) || '—'
+  const titleOf = row => row.type === 'lesson' || row.type === 'exam'
+    ? `${row.subject_name || (row.type === 'exam' ? 'Exam' : 'Lesson')}${row.type === 'exam' ? ' exam' : ''}`
+    : row.title || row.type
+  async function downloadAgenda() {
+    setExporting(true); setExportError('')
+    try { await schoolApi.downloadPortalAgenda(studentId, range.from, range.to) }
+    catch (error) { setExportError(error.message || 'Could not download the agenda.') }
+    finally { setExporting(false) }
+  }
+  return <section className="data-panel portal-action-panel"><div className="panel-title"><div><span>Lessons, exams and school events</span><h2>Student agenda</h2></div><b>{visible.length} items</b></div>
+    <div className="portal-agenda-controls"><label>From<input type="date" value={range.from} max={range.to} onChange={event => onRangeChange.from(event.target.value)}/></label><label>To<input type="date" value={range.to} min={range.from} onChange={event => onRangeChange.to(event.target.value)}/></label><label>Show<select value={kind} onChange={event => setKind(event.target.value)}><option value="all">All items</option><option value="lesson">Lessons</option><option value="exam">Exams</option><option value="holiday">Holidays</option><option value="event">Events</option><option value="meeting">Meetings</option><option value="activity">Activities</option></select></label><button className="button button-small button-ghost" disabled={exporting} onClick={downloadAgenda}><Download size={15}/>{exporting ? 'Preparing…' : 'Download .ics'}</button></div>
+    {exportError && <div className="form-error" role="alert">{exportError}</div>}
+    {!visible.length ? <div className="empty-state"><CalendarCheck/><h3>No agenda items</h3><p>There are no matching lessons, exams, or events in this date range.</p></div> : <div className="table-wrap"><table><thead><tr><th>Date</th><th>Time</th><th>Type</th><th>Schedule</th><th>Details</th></tr></thead><tbody>{visible.map((row,index)=><tr key={`${row.type}-${row.id || dateOf(row)}-${index}`}><td>{date(dateOf(row))}</td><td>{timeOf(row)}{row.end_time ? ` – ${row.end_time}` : ''}</td><td>{row.type}</td><td><b>{titleOf(row)}</b></td><td>{[row.teacher_name, row.location, row.room && `Room ${row.room}`, row.description].filter(Boolean).join(' · ') || '—'}</td></tr>)}</tbody></table></div>}</section>
+}
+
 function PortalCalendar({ rows }) {
   if (!rows.length) return <section className="empty-state"><CalendarCheck/><h3>No upcoming events</h3><p>New school events and holidays will appear here.</p></section>
   return <section className="calendar-event-grid">{rows.map(event=><article key={event.id} className="calendar-event published"><div className="calendar-event-date"><b>{new Date(event.starts_at).getDate()}</b><small>{new Date(event.starts_at).toLocaleString('default',{month:'short'})}</small></div><div><span>{event.event_type}</span><h3>{event.title}</h3><p>{event.description || 'No additional details.'}</p><small>{date(event.starts_at)} — {date(event.ends_at)}</small></div></article>)}</section>
+}
+
+function PortalSmartClassroom({ rows, studentId }) {
+  const [busy, setBusy] = useState(null)
+  const [videoUrl, setVideoUrl] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => () => { if (videoUrl) URL.revokeObjectURL(videoUrl) }, [videoUrl])
+
+  async function play(recording) {
+    setBusy(recording.recording_id)
+    setError('')
+    try {
+      const blob = await schoolApi.portalSmartClassroomStream(recording.recording_id, studentId)
+      setVideoUrl(URL.createObjectURL(blob))
+    } catch (requestError) {
+      setError(requestError.message || 'Could not play this classroom recording.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return <section className="data-panel recording-list portal-classroom-recordings">
+    <div className="panel-title"><div><span>Private lessons for this student</span><h2>Classroom recordings</h2></div><b>{rows.length} recordings</b></div>
+    {error && <div className="form-error" role="alert">{error}</div>}
+    {videoUrl && <div className="recording-preview"><video aria-label="Classroom lesson recording" controls controlsList="nodownload" playsInline src={videoUrl}/></div>}
+    {!rows.length ? <div className="empty-state"><Video/><h3>No classroom recordings yet</h3><p>Completed lessons shared with this student will appear here.</p></div> : <div className="recording-card-grid">{rows.map(recording => <article className="recording-card" key={recording.recording_id}>
+      <div className="recording-card-icon"><Video/></div>
+      <div className="recording-card-copy"><span>{[recording.class_name, recording.section, recording.subject_name].filter(Boolean).join(' · ')}</span><h3>{recording.title || recording.recording_name || 'Class lesson'}</h3><p>{recording.description || 'A lesson recording shared by the school.'}</p><small>{recording.teacher_name || 'School staff'} · {recording.scheduled_start ? new Date(recording.scheduled_start).toLocaleString() : new Date(recording.recording_created_at).toLocaleString()}</small>{recording.retention_expires_at && <small>Available until {new Date(recording.retention_expires_at).toLocaleDateString()}</small>}</div>
+      <span className="recording-pill completed">Ready</span>
+      <div className="recording-controls"><button className="button button-small" aria-label={`Play ${recording.title || recording.recording_name || 'class lesson'}`} disabled={busy === recording.recording_id} onClick={() => play(recording)}><Play size={14}/>{busy === recording.recording_id ? 'Loading…' : 'Play lesson'}</button><small>Streaming only · downloads disabled</small></div>
+    </article>)}</div>}
+  </section>
 }
 
 function PortalAssignments({ rows, onChanged, studentId }) {

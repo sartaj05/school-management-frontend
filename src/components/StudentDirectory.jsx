@@ -119,7 +119,7 @@ export default function StudentDirectory({ rows = [], canDelete, reload }) {
         <label>Class<select value={className} onChange={event => { setClassName(event.target.value); setPage(1) }}><option value="">All classes</option>{[...new Set(classes.map(item => item.class_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(name => <option key={name} value={name}>{name}</option>)}</select></label>
         {activeFilterCount > 0 && <button type="button" className="directory-clear" onClick={clearFilters}><RotateCcw size={15}/>Clear filters</button>}
       </div>
-      {error && <div className="form-error student-crud-message">{error}</div>}
+      {error && <div className="form-error student-crud-message" role="alert"><span>{error}</span><button type="button" onClick={() => loadDirectory(page)} disabled={directoryBusy}>Retry</button></div>}
       {message && <div className="success-notice student-crud-message">{message}</div>}
       {directoryBusy && directoryRows.length === 0
         ? <div className="empty-state directory-loading" role="status"><UserRound/><h3>Loading students…</h3></div>
@@ -152,7 +152,7 @@ function StudentEditForm({ student, students, classes, field, save, busy, error 
       <label>Section *<select required value={student.section || ''} disabled={!student.class_name} onChange={e => field('section', e.target.value)}><option value="">Select section</option>{sections.map(section => <option key={section} value={section}>{section}</option>)}</select></label>
       <label>Gender<select value={student.gender || ''} onChange={e => field('gender', e.target.value)}><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select></label>
       <label>Date of birth<input type="date" value={student.dob || ''} onChange={e => field('dob', e.target.value)} /></label>
-      <label>Mobile<input type="tel" inputMode="tel" maxLength="13" pattern="[+]91[6-9][0-9]{9}" title="Optional. If entered, use 10 digits starting with 6, 7, 8, or 9." value={student.mobile || ''} onChange={e => field('mobile', normalizeIndiaMobile(e.target.value))} /></label>
+      <label>Mobile<input type="tel" inputMode="tel" pattern="[+]91[6-9][0-9]{9}" title="Optional. If entered, use 10 digits starting with 6, 7, 8, or 9." value={student.mobile || ''} onChange={e => field('mobile', normalizeIndiaMobile(e.target.value))} /></label>
       <label>Email<input type="email" value={student.email || ''} onChange={e => field('email', e.target.value)} /></label>
       <label>Father name<input value={student.father_name || ''} onChange={e => field('father_name', e.target.value)} /></label>
       <label>Mother name<input value={student.mother_name || ''} onChange={e => field('mother_name', e.target.value)} /></label>

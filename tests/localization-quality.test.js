@@ -18,3 +18,13 @@ test('critical role and report labels have a Hindi translation', () => {
     assert.doesNotMatch(translated, mojibake, `${label} contains mojibake`)
   }
 })
+
+test('primary workflow labels remain readable in every supported language', () => {
+  for (const { value } of languageOptions) {
+    for (const label of ['Students', 'Fees', 'Settings']) {
+      const translated = translateNav(value, label)
+      assert.ok(translated.trim(), `${value}:${label} should not be blank`)
+      assert.doesNotMatch(translated, mojibake, `${value}:${label} contains mojibake`)
+    }
+  }
+})

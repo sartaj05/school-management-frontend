@@ -19,6 +19,32 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  billing-ui-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start web app
+        run: |
+          npm run dev -- --host 127.0.0.1 > vite-billing.log 2>&1 &
+          curl --retry 30 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:5173
+      - name: Exercise mocked subscription billing workflows
+        run: npx playwright test e2e/subscription_billing.spec.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: billing-ui-smoke-results
+          path: |
+            playwright-report/
+            test-results/
+            vite-billing.log
+
   browser-api-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -40,17 +66,30 @@ jobs:
       CI: 'true'
     steps:
       - uses: actions/checkout@v4
-      # Pin the coordinated API contract; update this SHA when changing it.
+      # Pin the API release contract; update this SHA with the backend release commit.
+      - name: Validate private API checkout access
+        env:
+          API_REPO_READ_TOKEN: ${{ secrets.API_REPO_READ_TOKEN }}
+        run: |
+          if [ -z "$API_REPO_READ_TOKEN" ]; then
+            echo "::error::Add the API_REPO_READ_TOKEN repository Actions secret with read-only Contents access to the private Flask repository. See docs/ci-smoke.md."
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           repository: SABIR02071992/Flak-API---For-School-Management-System-app
           token: ${{ secrets.API_REPO_READ_TOKEN }}
-          ref: 2803b96bfdeb52787559a6c564f3ee56b2d27484
+          ref: 8241cdfcffddf2a939ce2dd02d3e10429a59a582
           path: api
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: pip install -r api/requirements.txt
+      - name: Check API contract reports and cross-stack mapping
+        run: |
+          python api/scripts/api_contract_coverage.py --check
+          python api/scripts/api_consumer_classification.py --check
+          python api/scripts/check_cross_stack_contract_drift.py --client web --client-root .
       - name: Prepare real API and synthetic tenant
         working-directory: api
         run: |
@@ -68,12 +107,23 @@ jobs:
         run: |
           npm run dev -- --host 127.0.0.1 > vite.log 2>&1 &
           curl --retry 30 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:5173
-      - name: Exercise browser workflows against PostgreSQL API
+      - name: Exercise browser workflows against PostgreSQL API and feature harnesses
         env:
           E2E_SCHOOL_DOMAIN: eduflow_demo_ci_smoke
           E2E_ADMIN_EMAIL: demo.admin@eduflow.test
           E2E_ADMIN_PASSWORD: DemoOnly@12345
-        run: npx playwright test e2e/release_smoke.spec.js e2e/subscription.spec.js e2e/bank_pagination.spec.js
+        run: >-
+          npx playwright test
+          e2e/release_smoke.spec.js
+          e2e/subscription.spec.js
+          e2e/subscription_billing.spec.js
+          e2e/bank_pagination.spec.js
+          e2e/online_exams.spec.js
+          e2e/pickup_passes.spec.js
+          e2e/family_service_requests.spec.js
+          e2e/school_chat_groups.spec.js
+          e2e/timetable_builder.spec.js
+          e2e/school_timetable_planner.spec.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -83,3 +133,60 @@ jobs:
             test-results/
             api/api.log
             vite.log
+
+  staging-browser-smoke:
+    if: ${{ vars.STAGING_WEB_E2E_BASE_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Require staging demo credentials
+        env:
+          STAGING_E2E_SCHOOL_DOMAIN: ${{ secrets.STAGING_E2E_SCHOOL_DOMAIN }}
+          STAGING_E2E_ADMIN_EMAIL: ${{ secrets.STAGING_E2E_ADMIN_EMAIL }}
+          STAGING_E2E_ADMIN_PASSWORD: ${{ secrets.STAGING_E2E_ADMIN_PASSWORD }}
+          STAGING_API_BASE_URL: ${{ vars.STAGING_API_BASE_URL }}
+          PRODUCTION_API_BASE_URL: ${{ vars.PRODUCTION_API_BASE_URL }}
+        run: |
+          if [ -z "$STAGING_E2E_SCHOOL_DOMAIN" ] || [ -z "$STAGING_E2E_ADMIN_EMAIL" ] || [ -z "$STAGING_E2E_ADMIN_PASSWORD" ]; then
+            echo "::error::Configure STAGING_E2E_SCHOOL_DOMAIN, STAGING_E2E_ADMIN_EMAIL and STAGING_E2E_ADMIN_PASSWORD repository secrets."
+            exit 1
+          fi
+          if [ -z "$STAGING_API_BASE_URL" ]; then
+            echo "::error::Configure the STAGING_API_BASE_URL repository variable."
+            exit 1
+          fi
+          if [ -z "$PRODUCTION_API_BASE_URL" ]; then
+            echo "::error::Configure PRODUCTION_API_BASE_URL to enable environment isolation checks."
+            exit 1
+          fi
+          node scripts/check-api-environments.mjs --require-both
+      - name: Exercise the deployed staging site and API
+        env:
+          WEB_E2E_BASE_URL: ${{ vars.STAGING_WEB_E2E_BASE_URL }}
+          STAGING_API_BASE_URL: ${{ vars.STAGING_API_BASE_URL }}
+          PRODUCTION_API_BASE_URL: ${{ vars.PRODUCTION_API_BASE_URL }}
+          STAGING_E2E_SCHOOL_DOMAIN: ${{ secrets.STAGING_E2E_SCHOOL_DOMAIN }}
+          STAGING_E2E_ADMIN_EMAIL: ${{ secrets.STAGING_E2E_ADMIN_EMAIL }}
+          STAGING_E2E_ADMIN_PASSWORD: ${{ secrets.STAGING_E2E_ADMIN_PASSWORD }}
+        run: npx playwright test e2e/staging_smoke.spec.js
+      - name: Require a staging smoke report
+        if: always()
+        run: |
+          if [ ! -s playwright-report/index.html ]; then
+            echo "::error::Configured staging browser smoke did not produce its Playwright report."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staging-browser-smoke-results
+          path: |
+            playwright-report/
+            test-results/

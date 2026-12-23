@@ -54,6 +54,35 @@ test.describe('React browser release smoke', () => {
     await expect(page.getByText('Delivery queue')).toBeVisible()
   })
 
+  test('student and fee workflows fit a narrow mobile viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await login(page)
+    const noPageOverflow = async () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+
+    await page.getByRole('button', { name: 'Students', exact: true }).click()
+    await expect(page.locator('.student-directory')).toBeVisible()
+    expect(await noPageOverflow()).toBeTruthy()
+
+    await page.getByRole('button', { name: /open navigation/i }).click()
+    await page.getByRole('button', { name: 'Fees', exact: true }).click()
+    await expect(page.getByText('Collection register')).toBeVisible()
+    expect(await noPageOverflow()).toBeTruthy()
+  })
+
+  test('keyboard can open students and fee controls have accessible names', async ({ page }) => {
+    await login(page)
+    const students = page.getByRole('button', { name: 'Students', exact: true })
+    await students.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.student-directory')).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Search students' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Next page' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Fees', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('combobox', { name: 'Invoice status filter' })).toBeVisible()
+  })
+
   test('shows an explicit offline error boundary instead of reporting a false success', async ({ page }) => {
     await login(page)
     await page.context().setOffline(true)

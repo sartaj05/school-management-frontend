@@ -5,6 +5,7 @@ import PublicLayout from '../components/PublicLayout'
 import Logo from '../components/Logo'
 import { schoolApi, schoolLogoUrl } from '../lib/api'
 import { translateText } from '../lib/i18n'
+import { configuredContactValue } from '../lib/publicContact'
 
 const features = [
   { Icon: UsersRound, title: 'Student & staff records', text: 'Keep every profile organized, searchable and available to the right people.', details: 'Create a reliable school directory with student, teacher, parent and staff profiles in one protected workspace.', plans: { Standard: 'Core records and directory access.', Premium: 'Core records plus richer school operations.', Enterprise: 'Core records with enterprise-wide controls.' }, included: ['Standard', 'Premium', 'Enterprise'], related: ['Students', 'Teachers', 'Parents'] },
@@ -79,8 +80,8 @@ export default function LandingPage({ language = 'en' }) {
   const subtitle = language === 'en' ? (content?.landing_subtitle || copy('heroSubtitle')) : copy('heroSubtitle')
 
   const brandName = content?.school_name || 'EduFlow School Management'
-  const contactEmail = content?.contact_email || content?.support_email || 'hello@eduflow.com'
-  const contactPhone = content?.contact_phone || content?.support_phone || '+91 98765 43210'
+  const contactEmail = configuredContactValue(content?.contact_email || content?.support_email)
+  const contactPhone = configuredContactValue(content?.contact_phone || content?.support_phone)
   useEffect(() => {
     if (!selectedFeature && !selectedPlan && !showPlanComparison) return undefined
     const closeOnEscape = event => { if (event.key === 'Escape') { setSelectedFeature(null); setSelectedPlan(null); setShowPlanComparison(false) } }
@@ -96,7 +97,7 @@ export default function LandingPage({ language = 'en' }) {
     <main className="landing-refresh">
       <section className="hero container">
         <div className="hero-copy">
-          <div className="eyebrow"><Sparkles size={15} /> EduFlow by WSI Gloabal</div>
+          <div className="eyebrow"><Sparkles size={15} /> EduFlow by WSI Global</div>
           <h1>{title}</h1>
           <p>{subtitle}</p>
           <div className="hero-actions"><Link className="button" to="/login">{copy('exploreDashboard')} <ArrowRight size={18} /></Link><a className="text-link" href="#plans">Find your plan <ArrowRight size={16}/></a></div>
@@ -113,14 +114,14 @@ export default function LandingPage({ language = 'en' }) {
 
       <section id="features" className="section container"><div className="section-heading"><span>Everything in one place</span><h2>Less administration.<br />More education.</h2><p>Explore the tools that support your school’s daily work.</p></div><div className="feature-grid">{features.map(feature => { const { Icon, title, text } = feature; return <button className="feature-card feature-card-button" type="button" key={title} onClick={() => setSelectedFeature(feature)} aria-label={`View plan details for ${title}`}><span className="feature-icon"><Icon /></span><h3>{title}</h3><p>{text}</p><span className="feature-card-link">View plan details <ArrowRight size={15} /></span></button> })}</div></section>
 
-      <section id="plans" className="section container plan-section"><div className="section-heading"><span>Plans that grow with you</span><h2>Choose the right operating level.</h2><p>Start with everyday school management. Add staff operations in Premium, or choose Enterprise for the complete feature set.</p></div><div className="plan-showcase">{planCatalog.map(plan => <article className={`plan-showcase-card plan-${plan.name.toLowerCase()}`} key={plan.key || plan.name}><span className="plan-badge">{plan.version} plan</span><h3>{plan.name}</h3><p>{plan.description}</p><ul>{(plan.highlights || planHighlights[plan.name] || []).map(item => <li key={item}><CheckCircle2 size={15} />{item}</li>)}</ul><button className="text-link plan-explore" type="button" onClick={() => { setShowPlanComparison(false); setSelectedPlan(plan) }}>Explore {plan.name} <ArrowRight size={15} /></button></article>)}</div><div className="plan-section-actions"><p className="trial-plan-note"><b>Trial access</b> Explore the same core modules as Standard. Contact us to arrange your school workspace.</p><button className="button button-ghost plan-compare-button" type="button" onClick={() => { setSelectedPlan(null); setShowPlanComparison(true) }}><Sparkles size={16} />Compare plans <ArrowRight size={16} /></button></div></section>
+      <section id="plans" className="section container plan-section"><div className="section-heading"><span>Plans that grow with you</span><h2>Choose the right operating level.</h2><p>Start with everyday school management. Add staff operations in Premium, or choose Enterprise for the complete feature set.</p></div><div className="plan-showcase">{planCatalog.map(plan => <article className={`plan-showcase-card plan-${plan.name.toLowerCase()}`} key={plan.key || plan.name}><span className="plan-badge">{plan.version} plan</span><h3>{plan.name}</h3><p>{plan.description}</p><ul>{(plan.highlights || planHighlights[plan.name] || []).map(item => <li key={item}><CheckCircle2 size={15} />{item}</li>)}</ul><button className="text-link plan-explore" type="button" onClick={() => { setShowPlanComparison(false); setSelectedPlan(plan) }}>Explore {plan.name} <ArrowRight size={15} /></button></article>)}</div><div className="plan-section-actions"><p className="trial-plan-note"><b>Pilot access</b> Request a guided demo to discuss a pilot and the right plan for your school's size and needs. Pricing is shared before setup.</p><Link className="button button-ghost plan-compare-button" to="/contact">Discuss a pilot <ArrowRight size={16} /></Link></div></section>
 
       <section id="about" className="connected-school-section container">
         <div className="connected-school-photo"><img src={storyImage || '/images/family-workspace-preview.png'} alt={storyImage ? `${brandName} campus` : 'EduFlow family portal with the selected child’s school information'} loading="lazy" /></div>
         <div className="connected-school-copy"><span className="section-kicker">A connected school day</span><h2>Every role has a clear next step.</h2><p>School records become useful when the right people can act on them.</p><ol><li><b>Admin prepares the school</b><span>Connect people, classes and access.</span></li><li><b>Teachers manage daily learning</b><span>Record attendance, publish work and share feedback.</span></li><li><b>Families stay informed</b><span>Review the timetable, results, fees and messages.</span></li></ol><Link to="/admissions/apply" className="text-link">Apply for admission <ArrowRight size={16}/></Link></div>
       </section>
 
-      <section className="cta-section container"><div><span>EduFlow by WSI Gloabal</span><h2>Your next school day, organized.</h2><p>Talk to us about the right plan for your school.</p></div><Link className="button button-white" to="/contact">Contact our team <ArrowRight size={18} /></Link></section>
+      <section className="cta-section container"><div><span>EduFlow by WSI Global</span><h2>Your next school day, organized.</h2><p>Talk to us about the right plan for your school.</p></div><Link className="button button-white" to="/contact">Contact our team <ArrowRight size={18} /></Link></section>
     </main>
     <footer id="contact" className="landing-footer">
       <div className="landing-footer-inner">
@@ -129,13 +130,13 @@ export default function LandingPage({ language = 'en' }) {
             <Link to="/" aria-label={`${brandName} home`}>
               {brandLogo ? <img className="landing-footer-logo" src={brandLogo} alt={`${brandName} logo`} /> : <Logo />}
             </Link>
-            <p>School management by <strong>WSI Gloabal.</strong></p>
+            <p>School management by <strong>WSI Global.</strong></p>
           </div>
           <div className="landing-footer-contact">
             <h2>Get in touch</h2>
-            <a href={`mailto:${contactEmail}`}><Mail size={17} aria-hidden="true" /><span>{contactEmail}</span></a>
-            <a href={`tel:${contactPhone.replace(/[^+\d]/g, '')}`}><Phone size={17} aria-hidden="true" /><span>{contactPhone}</span></a>
-            <p><Clock size={17} aria-hidden="true" /><span>{content?.support_note || 'Technical support during school hours.'}</span></p>
+            {contactEmail && <a href={`mailto:${contactEmail}`}><Mail size={17} aria-hidden="true" /><span>{contactEmail}</span></a>}
+            {contactPhone && <a href={`tel:${contactPhone.replace(/[^+\d]/g, '')}`}><Phone size={17} aria-hidden="true" /><span>{contactPhone}</span></a>}
+            <p><Clock size={17} aria-hidden="true" /><span>{content?.support_note || 'Request a demo and we will follow up with contact details.'}</span></p>
           </div>
         </div>
         <div className="landing-footer-bottom"><small>© {new Date().getFullYear()} {brandName}</small></div>

@@ -1,10 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { api, downloadApi, schoolApi } from '../lib/api'
+import SchoolChat from './SchoolChat'
 
 
 
-export default function MessagingCenter({user,studentId,initialThreadId}) {
+export default function MessagingCenter({user,studentId,initialThreadId,initialDirectConversationId}) {
+  const canUseStudentMessages=['School Admin','Teacher','Parent','Student'].includes(user?.role)
+  const [mode,setMode]=useState(initialDirectConversationId?'chat':initialThreadId||studentId?'student':'chat')
+  return <div className="messaging-center">
+    <div className="messaging-center-tabs" role="tablist" aria-label="School communication">
+      <button type="button" role="tab" aria-selected={mode==='chat'} className={mode==='chat'?'active':''} onClick={()=>setMode('chat')}>School chat</button>
+      {canUseStudentMessages&&<button type="button" role="tab" aria-selected={mode==='student'} className={mode==='student'?'active':''} onClick={()=>setMode('student')}>Student messages</button>}
+    </div>
+    {mode==='chat'||!canUseStudentMessages?<SchoolChat user={user} initialConversationId={initialDirectConversationId}/>:<StudentMessaging user={user} studentId={studentId} initialThreadId={initialThreadId}/>}
+  </div>
+}
+
+function StudentMessaging({user,studentId,initialThreadId}) {
 
   const [rows,setRows]=useState([]),[selected,setSelected]=useState(initialThreadId || null),[thread,setThread]=useState(null)
 

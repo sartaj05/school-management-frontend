@@ -246,6 +246,12 @@ input,select,textarea{max-width:100%}
   .login-panel{padding-inline:16px}
 }
 
+/* Keep mobile text fields legible without triggering browser zoom on focus. */
+@media(max-width:600px){
+  #root input,#root select,#root textarea{font-size:16px}
+  .app-shell .sidebar{padding-bottom:max(18px,env(safe-area-inset-bottom))}
+}
+
 /* Payroll controls */
 .payroll-management{display:grid;gap:20px;min-width:0}
 .payroll-management .editor-card,.payroll-management .page-actions{margin-bottom:0}
@@ -361,8 +367,10 @@ input,select,textarea{max-width:100%}
 .input-wrap input{font-size:13px}
 .input-wrap button{border-radius:7px;color:#64748b;cursor:pointer}
 .input-wrap button:hover{background:#eef2ff;color:#3730a3}
-.login-box .button-full{min-height:48px;border-radius:12px;background:linear-gradient(135deg,#4f46e5,#6366f1);box-shadow:0 12px 24px rgba(79,70,229,.22)}
-.login-box .button-full:hover{background:linear-gradient(135deg,#4338ca,#4f46e5)}
+.login-box .button-full{display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;border-radius:12px;background:#6d57b5;box-shadow:0 8px 18px rgba(76,58,138,.2)}
+.login-box .button-full:hover{background:#4c3a8a}
+.login-button-spinner{width:16px;height:16px;flex:0 0 16px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:login-spin .7s linear infinite}
+@keyframes login-spin{to{transform:rotate(360deg)}}
 .login-help{margin-bottom:0;line-height:1.5}
 @media(max-width:900px){.login-page{grid-template-columns:1fr}.login-aside{min-height:330px;padding:34px 28px}.login-aside h1{font-size:clamp(38px,8vw,56px)}.login-panel{min-height:calc(100vh - 330px);padding:32px 18px}}
 @media(max-width:600px){.login-aside{min-height:290px;padding:27px 22px}.login-aside .logo{font-size:20px}.login-aside .logo span{width:40px;height:40px}.login-aside h1{margin:20px 0 11px;font-size:35px}.login-aside p{font-size:14px}.login-panel{padding:22px 12px}.login-box{padding:25px 19px;border-radius:21px}.login-heading h2{font-size:27px}.back-link{margin-bottom:22px}}
@@ -500,7 +508,7 @@ input,select,textarea{max-width:100%}
 .sidebar nav { gap: 3px; }
 .sidebar-nav-section { display: grid; gap: 3px; }
 .sidebar-nav-section + .sidebar-nav-section { margin-top: 4px; padding-top: 6px; border-top: 1px solid rgba(148, 163, 184, .18); }
-.sidebar-nav-section-title { padding: 5px 12px 2px; color: #94a3b8; font-size: 9px; font-weight: 800; letter-spacing: .09em; line-height: 1.3; text-transform: uppercase; }
+.sidebar-nav-section-title { display: flex; align-items: center; gap: 8px; padding: 5px 12px 2px; color: #94a3b8; font-size: 9px; font-weight: 800; letter-spacing: .09em; line-height: 1.3; text-transform: uppercase; }
 
 /* Responsive guardrails for the school portal and its dense management forms. */
 .app-shell,.dashboard-main,.dashboard-content,.data-panel,.editor-card,.table-wrap{min-width:0;max-width:100%}
@@ -744,3 +752,11 @@ input,select,textarea{max-width:100%}
 .enrollment-limit-fields p {margin:0 0 16px;color:#746985}
 .class-limit-row {display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end;margin:14px 0}
 @media(max-width:600px){.class-limit-row {grid-template-columns:1fr}.enrollment-limit-fields{padding:12px}.school-picker-options strong{font-size:14px}}
+.portal-agenda-controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px;padding:12px 18px}.portal-agenda-controls label{display:grid;gap:5px;color:#475569;font-size:11px;font-weight:700}.portal-agenda-controls input,.portal-agenda-controls select{min-width:145px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:8px;color:#1e293b}.portal-agenda-controls input{width:auto;margin:0}.portal-agenda-controls select{min-width:160px}@media(max-width:600px){.portal-agenda-controls{display:grid;grid-template-columns:1fr 1fr}.portal-agenda-controls label:last-of-type{grid-column:1/-1}.portal-agenda-controls input,.portal-agenda-controls select{width:100%;min-width:0}}
+.demo-request-form{display:grid;gap:12px;padding:0 28px 24px}.demo-request-form label{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--ink)}.demo-request-form input,.demo-request-form textarea{width:100%;border:1px solid var(--line);border-radius:9px;padding:10px 12px;color:var(--ink);background:white}.demo-request-form input:focus,.demo-request-form textarea:focus{outline:2px solid #8bd0ff;outline-offset:1px}.demo-request-form .button{justify-self:start}.demo-honeypot{position:absolute!important;left:-10000px!important;width:1px;height:1px;overflow:hidden}.contact-card .success-notice{margin:0 28px 24px}
+.onboarding-checklist{padding-bottom:20px}.onboarding-checklist-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;padding:0 22px}.onboarding-checklist-grid article{display:flex;align-items:center;gap:11px;min-width:0;padding:13px;border:1px solid #dcecf6;border-radius:12px;background:#fbfdff}.onboarding-checklist-grid article>span{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border-radius:50%;background:#eaf7ff;color:#167ac0;font-size:12px;font-weight:800}.onboarding-checklist-grid article.complete>span{background:#dcfce7;color:#15803d}.onboarding-checklist-grid article>div{display:grid;gap:3px;flex:1;min-width:0}.onboarding-checklist-grid strong{font-size:13px}.onboarding-checklist-grid small{font-size:11px;color:#668298}.onboarding-checklist-grid .button{padding:8px 12px}
+.demo-consent{display:flex!important;align-items:flex-start;gap:9px!important;font-size:11px!important;font-weight:500!important;line-height:1.45}.demo-consent input{width:auto!important;margin-top:2px;flex:0 0 auto}.demo-consent span{color:#668298}
+.loading-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.responsive-data-cards{display:none}
+.directory-sort-button{display:inline-flex;align-items:center;gap:7px;padding:4px 0;border:0;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}.directory-sort-button span{color:var(--muted);font-size:12px}.directory-sort-button:focus-visible{outline:3px solid #2563eb;outline-offset:3px;border-radius:4px}.responsive-sort-control{display:none}
+@media(max-width:600px){.responsive-data-table{display:none}.responsive-data-cards{display:grid;gap:10px;padding:12px}.responsive-sort-control{display:flex;align-items:center;gap:8px;padding-bottom:2px;font-size:12px}.responsive-sort-control select{min-width:0;max-width:100%;padding:7px;border:1px solid var(--line);border-radius:7px;background:#fff;color:inherit}.responsive-data-card{min-width:0;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fff}.responsive-data-card>div{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.responsive-data-card>div>b{min-width:0;overflow-wrap:anywhere}.responsive-data-card p{margin:8px 0;color:var(--muted);font-size:12px;line-height:1.45}.responsive-data-card>small{display:block;overflow-wrap:anywhere;color:var(--muted);font-size:11px}}

@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "validate:render-api": "node scripts/validate-render-api.mjs",
+    "validate:api-environments": "node scripts/check-api-environments.mjs --require-both",
     "lint": "eslint .",
     "test": "node --test tests/*.test.js",
     "test:e2e": "playwright test",

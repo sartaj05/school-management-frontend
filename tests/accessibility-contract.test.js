@@ -18,3 +18,14 @@ test('global feedback and accessibility controls expose accessible names', () =>
   assert.match(app, /aria-label=\{copy\.language\}/)
   assert.match(app, /aria-label=\{copy\.close\}/)
 })
+
+test('student and fee workflows label errors, actions, and editable controls', () => {
+  const students = source('src/components/StudentDirectory.jsx')
+  const fees = source('src/components/FeeManagement.jsx')
+  assert.match(students, /role="alert"/)
+  assert.match(students, /aria-label="Search students"/)
+  assert.match(students, /aria-label="First page"/)
+  assert.match(students, /aria-label="Next page"/)
+  assert.match(fees, /aria-label=/)
+  assert.match(fees, /<label/)
+})
